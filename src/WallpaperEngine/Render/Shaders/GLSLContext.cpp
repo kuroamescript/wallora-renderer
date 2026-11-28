@@ -48,27 +48,27 @@ rewriteLine (const std::string& source, int lineNumber, const std::function<std:
     return result;
 }
 
-/** `vec4 * vec2`: HLSL truncates the bigger vector, so shorten the one variable declared with that size */
-std::string truncateMismatchedVectors (const std::string& source, const std::string& log) {
-    static const std::regex error (
-	R"(ERROR: 0:(\d+): '[^']*' :\s+wrong operand types: no operation '[^']*' exists that takes a left-hand operand of type '[^']*?(\d)-component vector[^']*' and a right operand of type '[^']*?(\d)-component vector)"
-    );
-    std::smatch match;
-    if (!std::regex_search (log, match, error) || match[2] == match[3]) {
+/** shortens the one variable on `lineNumber` that is declared as a vector of size `bigger` to `smaller` */
+std::string truncateVectorOnLine (const std::string& source, int lineNumber, int bigger, int smaller) {
+    if (bigger <= smaller) {
 	return "";
     }
-    const int bigger = std::max (std::stoi (match[2]), std::stoi (match[3]));
-    const int smaller = std::min (std::stoi (match[2]), std::stoi (match[3]));
-
-    // sizes of the vectors declared anywhere in the shader (uniforms, varyings, locals, parameters)
+    // sizes of the vectors declared before that line (uniforms, varyings, locals, parameters); a variable is
+    // declared before its use, and later text (e.g. the original source kept in an #if 0 block) must not count
+    size_t end = 0;
+    for (int line = 1; line < lineNumber && end != std::string::npos; line++) {
+	end = source.find ('\n', end);
+	end = end == std::string::npos ? end : end + 1;
+    }
+    const std::string before = source.substr (0, end == std::string::npos ? source.size () : end);
     static const std::regex declaration (R"(\bvec([234])\s+([A-Za-z_]\w*))");
     std::map<std::string, int> sizes;
-    for (auto it = std::sregex_iterator (source.begin (), source.end (), declaration); it != std::sregex_iterator ();
+    for (auto it = std::sregex_iterator (before.begin (), before.end (), declaration); it != std::sregex_iterator ();
 	 ++it) {
 	sizes[(*it)[2]] = std::stoi ((*it)[1]);
     }
 
-    return rewriteLine (source, std::stoi (match[1]), [&] (const std::string& line) -> std::string {
+    return rewriteLine (source, lineNumber, [&] (const std::string& line) -> std::string {
 	// operands only: no swizzled/indexed names, no calls, not the variable being assigned
 	static const std::regex identifier (R"((^|[^.\w])([A-Za-z_]\w*)(?!\s*([.\[(\w]|=[^=])))");
 	std::set<std::string> candidates;
@@ -84,11 +84,25 @@ std::string truncateMismatchedVectors (const std::string& source, const std::str
 	}
 	const std::string& name = *candidates.begin ();
 	const std::string swizzle = std::string (".xyzw").substr (0, smaller + 1);
-	sLog.out ("Applied HLSL-style vector truncation (", name, swizzle, ") on shader line ", match[1].str ());
+	sLog.out ("Applied HLSL-style vector truncation (", name, swizzle, ") on shader line ", lineNumber);
 	return std::regex_replace (
 	    line, std::regex ("(^|[^.\\w])" + name + "(?!\\s*([.\\[(\\w]|=[^=]))"), "$1" + name + swizzle
 	);
     });
+}
+
+/** `vec4 * vec2`: HLSL truncates the bigger vector, so shorten the one variable declared with that size */
+std::string truncateMismatchedVectors (const std::string& source, const std::string& log) {
+    static const std::regex error (
+	R"(ERROR: 0:(\d+): '[^']*' :\s+wrong operand types: no operation '[^']*' exists that takes a left-hand operand of type '[^']*?(\d)-component vector[^']*' and a right operand of type '[^']*?(\d)-component vector)"
+    );
+    std::smatch match;
+    if (!std::regex_search (log, match, error)) {
+	return "";
+    }
+    const int left = std::stoi (match[2]);
+    const int right = std::stoi (match[3]);
+    return truncateVectorOnLine (source, std::stoi (match[1]), std::max (left, right), std::min (left, right));
 }
 
 /** `x ? a : b` with a numeric condition: HLSL treats non-zero as true */
@@ -192,6 +206,18 @@ parseStage (EShLanguage stage, std::string source, const TBuiltInResource& resou
     return nullptr;
 }
 } // namespace
+
+std::string GLSLContext::fixDriverError (const std::string& source, const std::string& log) {
+    // NVIDIA:  0(81) : error C7011: implicit cast from "vec4" to "vec2"
+    // Mesa:    0:81(16): error: initializer of type vec4 cannot be assigned to variable `x' of type vec2
+    static const std::regex nvidia (R"re(0\((\d+)\) : error C7011: implicit cast from "vec(\d)" to "vec(\d)")re");
+    static const std::regex mesa (R"re(0:(\d+)\(\d+\): error: [^\n]*?\bvec(\d)\b[^\n]*?\bvec(\d)\b)re");
+    std::smatch match;
+    if (!std::regex_search (log, match, nvidia) && !std::regex_search (log, match, mesa)) {
+	return "";
+    }
+    return truncateVectorOnLine (source, std::stoi (match[1]), std::stoi (match[2]), std::stoi (match[3]));
+}
 
 TBuiltInResource BuiltInResource = { .maxLights = 32,
 				     .maxClipPlanes = 6,

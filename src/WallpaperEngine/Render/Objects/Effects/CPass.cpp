@@ -555,19 +555,34 @@ void CPass::setGeometryCallback (
     this->m_cleanupAttribsCallback = std::move (cleanupAttribs);
 }
 
-GLuint CPass::compileShader (const char* shader, GLuint type) {
+GLuint CPass::compileShader (const char* source, GLuint type) {
     // reserve shaders in OpenGL
     const GLuint shaderID = glCreateShader (type);
-
-    glShaderSource (shaderID, 1, &shader, nullptr);
-    glCompileShader (shaderID);
+    std::string current = source;
+    const char* shader = current.c_str ();
 
     GLint result = GL_FALSE;
     int infoLogLength = 0;
 
-    // ensure the vertex shader was correctly compiled
-    glGetShaderiv (shaderID, GL_COMPILE_STATUS, &result);
-    glGetShaderiv (shaderID, GL_INFO_LOG_LENGTH, &infoLogLength);
+    // some drivers reject implicit vector casts that HLSL (and glslang) accept; fix those spots and retry
+    for (int attempt = 0; attempt < 8; attempt++) {
+	shader = current.c_str ();
+	glShaderSource (shaderID, 1, &shader, nullptr);
+	glCompileShader (shaderID);
+	glGetShaderiv (shaderID, GL_COMPILE_STATUS, &result);
+	glGetShaderiv (shaderID, GL_INFO_LOG_LENGTH, &infoLogLength);
+	if (result == GL_TRUE || infoLogLength <= 0) {
+	    break;
+	}
+	std::string log (infoLogLength + 1, '\0');
+	glGetShaderInfoLog (shaderID, infoLogLength, nullptr, log.data ());
+	log.resize (strlen (log.c_str ()));
+	auto fixed = Shaders::GLSLContext::fixDriverError (current, log);
+	if (fixed.empty ()) {
+	    break;
+	}
+	current = std::move (fixed);
+    }
 
     if (infoLogLength > 0) {
 	const auto logBuffer = new char[infoLogLength + 1];
@@ -626,35 +641,53 @@ void CPass::setupShaders () {
 	this->m_override.textures, this->m_override.constants
     );
 
-    const auto [vertex, fragment]
+    auto [vertex, fragment]
 	= Shaders::GLSLContext::get ().toGlsl (this->m_shader->vertex (), this->m_shader->fragment ());
 
-    // compile the shaders
-    const GLuint vertexShaderID = compileShader (vertex.c_str (), GL_VERTEX_SHADER);
-    const GLuint fragmentShaderID = compileShader (fragment.c_str (), GL_FRAGMENT_SHADER);
-    // create the final program
-    this->m_programID = glCreateProgram ();
-    // link the shaders together
-    glAttachShader (this->m_programID, vertexShaderID);
-    glAttachShader (this->m_programID, fragmentShaderID);
-    glLinkProgram (this->m_programID);
-    // check that the shader was properly linked
+    GLuint vertexShaderID = 0;
+    GLuint fragmentShaderID = 0;
     GLint result = GL_FALSE;
-    int infoLogLength = 0;
+    std::string message;
+    // NVIDIA reports implicit vector casts (which HLSL and glslang accept) only when linking: fix the spot in
+    // the shader the error points to and link again
+    for (int attempt = 0; attempt < 8; attempt++) {
+	if (attempt > 0) {
+	    glDeleteProgram (this->m_programID);
+	    glDeleteShader (vertexShaderID);
+	    glDeleteShader (fragmentShaderID);
+	}
+	// compile the shaders
+	vertexShaderID = compileShader (vertex.c_str (), GL_VERTEX_SHADER);
+	fragmentShaderID = compileShader (fragment.c_str (), GL_FRAGMENT_SHADER);
+	// create the final program
+	this->m_programID = glCreateProgram ();
+	// link the shaders together
+	glAttachShader (this->m_programID, vertexShaderID);
+	glAttachShader (this->m_programID, fragmentShaderID);
+	glLinkProgram (this->m_programID);
+	// check that the shader was properly linked
+	int infoLogLength = 0;
+	glGetProgramiv (this->m_programID, GL_LINK_STATUS, &result);
+	glGetProgramiv (this->m_programID, GL_INFO_LOG_LENGTH, &infoLogLength);
+	message.clear ();
+	if (infoLogLength > 0) {
+	    message.assign (infoLogLength + 1, '\0');
+	    glGetProgramInfoLog (this->m_programID, infoLogLength, nullptr, message.data ());
+	    message.resize (strlen (message.c_str ()));
+	}
+	if (result == GL_TRUE) {
+	    break;
+	}
+	if (auto fixed = Shaders::GLSLContext::fixDriverError (fragment, message); !fixed.empty ()) {
+	    fragment = std::move (fixed);
+	} else if (auto fixedVertex = Shaders::GLSLContext::fixDriverError (vertex, message); !fixedVertex.empty ()) {
+	    vertex = std::move (fixedVertex);
+	} else {
+	    break;
+	}
+    }
 
-    glGetProgramiv (this->m_programID, GL_LINK_STATUS, &result);
-    glGetProgramiv (this->m_programID, GL_INFO_LOG_LENGTH, &infoLogLength);
-
-    if (infoLogLength > 0) {
-	const auto logBuffer = new char[infoLogLength + 1];
-	// ensure logBuffer ends with a \0
-	memset (logBuffer, 0, infoLogLength + 1);
-	// get information about the error
-	glGetProgramInfoLog (this->m_programID, infoLogLength, nullptr, logBuffer);
-	// throw an exception about the issue
-	const std::string message = logBuffer;
-	// free the buffer
-	delete[] logBuffer;
+    if (!message.empty ()) {
 	if (result == GL_FALSE) {
 	    // shader compilation failed completely, throw an exception
 	    sLog.exception (message);
