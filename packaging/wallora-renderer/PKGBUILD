@@ -12,6 +12,7 @@ makedepends=('git' 'cmake' 'sdl2' 'glm' 'wayland-protocols' 'xorg-xrandr')
 # WALLORA_RENDERER_REF lets CI build the checked out commit instead of the release tag
 source=("${pkgname}::git+${url}.git#${WALLORA_RENDERER_REF:-tag=v${pkgver}}")
 sha512sums=('SKIP')
+options=('!debug')   # no separate debug package in the releases
 
 prepare() {
     cd "$pkgname"
