@@ -9,6 +9,11 @@
 >   [#698](https://github.com/Almamu/linux-wallpaperengine/pull/698).
 > - Image layers respect their opacity in `g_Color4` (fixes scenes that rendered completely black,
 >   [#749](https://github.com/Almamu/linux-wallpaperengine/pull/749)).
+> - Workshop shaders written for Wallpaper Engine's HLSL compiler build more often: mismatched vector sizes,
+>   numeric conditions, non-constant global constants, unbalanced `#if`/`#endif` (the latter from
+>   [#698](https://github.com/Almamu/linux-wallpaperengine/pull/698)).
+> - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
+>   problems affect how many of them.
 >
 > The branch `wallora` holds the fork, `main` mirrors upstream. The rest of this README is upstream's.
 > License: GPL-3.0, like upstream.
