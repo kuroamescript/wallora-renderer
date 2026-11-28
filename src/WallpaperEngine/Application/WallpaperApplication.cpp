@@ -238,6 +238,9 @@ ProjectUniquePtr WallpaperApplication::loadBackground (const std::string& bg) {
 	}
 
 	this->m_screenShotTaken = false;
+	const char* seconds = std::getenv ("WALLORA_SCREENSHOT_SECONDS");
+	this->m_screenshotNotBefore = std::chrono::steady_clock::now ()
+	    + std::chrono::milliseconds (seconds != nullptr ? static_cast<int> (std::atof (seconds) * 1000) : 0);
     }
 
     return WallpaperEngine::Data::Parsers::ProjectParser::parse (json, std::move (container));
@@ -943,7 +946,8 @@ void WallpaperApplication::render () {
 	return;
     }
 
-    if (this->m_videoDriver->getFrameCounter () < this->m_nextFrameScreenshot) {
+    if (this->m_videoDriver->getFrameCounter () < this->m_nextFrameScreenshot
+	|| std::chrono::steady_clock::now () < this->m_screenshotNotBefore) {
 	return;
     }
 

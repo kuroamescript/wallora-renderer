@@ -180,6 +180,8 @@ private:
     bool m_isPaused = false;
     bool m_screenShotTaken = false;
     uint32_t m_nextFrameScreenshot = 0;
+    /** WALLORA_SCREENSHOT_SECONDS: also wait this much real time (web pages load, animations play) */
+    std::chrono::steady_clock::time_point m_screenshotNotBefore = {};
     std::chrono::steady_clock::time_point m_pauseStart {};
     GLuint m_destinationFramebuffer = 0;
 };
