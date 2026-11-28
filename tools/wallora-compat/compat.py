@@ -53,7 +53,8 @@ def renderer_command(renderer):
     """(argv prefix, working dir, env) for a renderer build folder or a command on PATH."""
     path = Path(renderer)
     if path.is_dir():
-        env = dict(os.environ, LD_LIBRARY_PATH=f"{path / 'lib'}:{os.environ.get('LD_LIBRARY_PATH', '')}")
+        # the build folder itself first: its libcef.so sits next to Chromium's data files
+        env = dict(os.environ, LD_LIBRARY_PATH=f"{path}:{path / 'lib'}:{os.environ.get('LD_LIBRARY_PATH', '')}")
         return [str(path / "linux-wallpaperengine")], str(path), env
     found = shutil.which(renderer)
     if not found:
@@ -66,9 +67,10 @@ def render(command, workshop, assets, item, out, delay, timeout=45):
     argv, cwd, env = command
     png, log = out / "shots" / f"{item}.png", out / "logs" / f"{item}.log"
     png.unlink(missing_ok=True)
-    args = [*argv, "--silent", "--window", "0x0x1280x720", "--screenshot", str(png), "--screenshot-delay", str(delay)]
+    # --option=value: Chromium's helper processes of web wallpapers get space separated values scrambled
+    args = [*argv, "--silent", "--window=0x0x1280x720", f"--screenshot={png}", f"--screenshot-delay={delay}"]
     if assets:
-        args += ["--assets-dir", str(assets)]
+        args.append(f"--assets-dir={assets}")
     with open(log, "w") as log_file:
         process = subprocess.Popen([*args, str(workshop / item)], cwd=cwd, env=env, stdout=log_file,
                                    stderr=subprocess.STDOUT, start_new_session=True)
@@ -130,6 +132,8 @@ def check(command, workshop, assets, item, out, delay):
     if kind not in ("scene", "video", "web"):
         result.update(status="unsupported", kinds=[f"type {kind or 'unknown'}"])
         return result
+    if kind == "web":   # the page needs real time to load; frames alone pass in a split second
+        command = (command[0], command[1], dict(command[2], WALLORA_SCREENSHOT_SECONDS="12"))
     png, log, crashed = render(command, workshop, assets, item, out, delay)
     result["kinds"] = [name for name, pattern in LOG_KINDS if pattern.search(log)]
     if crashed:
