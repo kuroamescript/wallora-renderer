@@ -1,3 +1,18 @@
+> **This is wallora-renderer**, a fork of [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine)
+> used by [Wallora](https://github.com/kuroamescript/wallora). It follows upstream `main` and adds fixes that are
+> not merged upstream yet. Every change is also offered upstream; once merged there, it disappears from this fork.
+>
+> **Changes compared to upstream**
+> - Puppet characters (animated `.mdl` models of every version seen in the Workshop, MDLV0013–0023) are assembled
+>   and animated, including several animation layers at once. Based on
+>   [#625](https://github.com/Almamu/linux-wallpaperengine/pull/625) and the puppet culling part of
+>   [#698](https://github.com/Almamu/linux-wallpaperengine/pull/698).
+> - Image layers respect their opacity in `g_Color4` (fixes scenes that rendered completely black,
+>   [#749](https://github.com/Almamu/linux-wallpaperengine/pull/749)).
+>
+> The branch `wallora` holds the fork, `main` mirrors upstream. The rest of this README is upstream's.
+> License: GPL-3.0, like upstream.
+
 <p align="center">
 	<a href="https://github.com/Almamu/linux-wallpaperengine/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Almamu/linux-wallpaperengine" /></a>
     <a href="https://github.com/Almamu/linux-wallpaperengine/actions?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/Almamu/linux-wallpaperengine/cmake.yml?branch=main" /></a>
