@@ -30,7 +30,7 @@ LOG_KINDS = (
     ("object setup", re.compile(r"Failed to setup object")),
     ("puppet", re.compile(r"Unsupported puppet|usable mesh block|Could not load puppet|Invalid puppet")),
     ("unknown object", re.compile(r"Unknown object type")),
-    ("web (CEF)", re.compile(r"close symbol missing|zygote_communication|GetTerminationStatus")),
+    ("web (CEF)", re.compile(r"close symbol missing|Check failed")),
     ("missing file", re.compile(r"[Cc]annot find|[Cc]ould not find (?!a usable)|No such file|[Ff]ailed to (open|load) ")),
     ("script", re.compile(r"[Ss]cript\w* (error|exception)|SyntaxError|ReferenceError|TypeError:")),
 )
@@ -132,8 +132,9 @@ def check(command, workshop, assets, item, out, delay):
     if kind not in ("scene", "video", "web"):
         result.update(status="unsupported", kinds=[f"type {kind or 'unknown'}"])
         return result
-    if kind == "web":   # the page needs real time to load; frames alone pass in a split second
-        command = (command[0], command[1], dict(command[2], WALLORA_SCREENSHOT_SECONDS="12"))
+    # real time before the screenshot: frames alone pass in a split second, but scenes fade in from black
+    # ("camerafade") and web pages need time to load
+    command = (command[0], command[1], dict(command[2], WALLORA_SCREENSHOT_SECONDS="12" if kind == "web" else "4"))
     png, log, crashed = render(command, workshop, assets, item, out, delay)
     result["kinds"] = [name for name, pattern in LOG_KINDS if pattern.search(log)]
     if crashed:
