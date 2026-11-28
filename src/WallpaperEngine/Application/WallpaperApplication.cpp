@@ -225,7 +225,7 @@ void WallpaperApplication::loadBackgrounds () {
 
 ProjectUniquePtr WallpaperApplication::loadBackground (const std::string& bg) {
     auto container = this->setupAssetLocator (bg);
-    auto json = WallpaperEngine::Data::JSON::JSON::parse (container->readString ("project.json"));
+    auto json = WallpaperEngine::Data::JSON::parseLenient (container->readString ("project.json"));
 
     // when a background is loaded, reset the screenshot variables
     // this allows taking screenshots after a background changes
@@ -351,7 +351,7 @@ bool WallpaperApplication::preflightWallpaper (const std::string& path) {
     try {
 	// avoid mutating state, just ensure project.json parses
 	auto container = this->setupAssetLocator (path);
-	const auto json = WallpaperEngine::Data::JSON::JSON::parse (container->readString ("project.json"));
+	const auto json = WallpaperEngine::Data::JSON::parseLenient (container->readString ("project.json"));
 	if (!json.contains ("type") || !json.contains ("file")) {
 	    sLog.error ("Preflight failed for ", path, ": missing required fields");
 	    return false;
@@ -575,6 +575,9 @@ void WallpaperApplication::takeScreenshot (const std::filesystem::path& filename
 	const auto& wallpaper = wallpaperIt->second;
 	const int vpWidth = viewport->viewport.z - viewport->viewport.x;
 	const int vpHeight = viewport->viewport.w - viewport->viewport.y;
+
+	// drop errors left over by rendering, so the check below only judges the read itself
+	while (glGetError () != GL_NO_ERROR) { }
 
 	// bind the wallpaper's FBO to read from it directly
 	// this is more reliable than the default framebuffer on some drivers (NVIDIA/Wayland)
