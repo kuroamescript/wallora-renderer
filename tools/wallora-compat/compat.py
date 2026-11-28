@@ -29,9 +29,9 @@ LOG_KINDS = (
     ("shader", re.compile(r"GLSL .*(parsing|linking) Failed|error C\d{4}|compilation errors")),
     ("object setup", re.compile(r"Failed to setup object")),
     ("puppet", re.compile(r"Unsupported puppet|usable mesh block|Could not load puppet|Invalid puppet")),
-    ("unknown object", re.compile(r"Unknown object type")),
+    # not reported: "Unknown object type" (empty group objects), unset user textures, include placement notes
     ("web (CEF)", re.compile(r"close symbol missing|Check failed")),
-    ("missing file", re.compile(r"[Cc]annot find|[Cc]ould not find (?!a usable)|No such file|[Ff]ailed to (open|load) ")),
+    ("missing file", re.compile(r"(?<!user texture )(?<!resolve user texture )[Cc]annot find file(?!.*\[)|No such file|[Ff]ailed to (open|load) ")),
     ("script", re.compile(r"[Ss]cript\w* (error|exception)|SyntaxError|ReferenceError|TypeError:")),
 )
 
