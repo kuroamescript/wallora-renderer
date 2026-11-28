@@ -11,3 +11,6 @@ packaging/archlinux/*
 *-protocol.c
 *-protocol.h
 AGENTS.md
+
+# Local compatibility reports (screenshots of Workshop artwork, never publish)
+compat-report/
