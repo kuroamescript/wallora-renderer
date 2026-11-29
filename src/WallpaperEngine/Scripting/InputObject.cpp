@@ -36,8 +36,14 @@ JSValue get_cursor_screen_position (JSContext* ctx, JSValueConst this_val, int a
 }
 
 JSValue get_cursor_left_down (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    // TODO: IMPLEMENT THIS
-    return JS_NewBool (ctx, false);
+    JSClassID classId;
+    auto* input = static_cast<InputObject*> (JS_GetAnyOpaque (this_val, &classId));
+
+    return JS_NewBool (
+	ctx,
+	input->getScene ().getContext ().getInputContext ().getMouseInput ().leftClick ()
+	    == WallpaperEngine::Input::MouseClickStatus::Clicked
+    );
 }
 
 JSValue input_set_value (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) { return JS_EXCEPTION; }
