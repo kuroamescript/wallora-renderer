@@ -16,6 +16,7 @@
 #include "WallpaperEngine/Scripting/Builtins.generated.h"
 #include "quickjs.h"
 
+#include <regex>
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -305,12 +306,64 @@ void ScriptEngine::installBuiltins () {
 	logJSException (this->m_context, "installBuiltins");
     }
     JS_FreeValue (this->m_context, result);
+
+    // text layer scripts run as plain scripts and can't `import`; expose the built-in modules for them
+    static constexpr const char* bridge = "import * as WEMath from 'WEMath';\n"
+					  "import * as WEColor from 'WEColor';\n"
+					  "globalThis.__weModules = { WEMath: WEMath, WEColor: WEColor };\n";
+    JSValue bridged = JS_Eval (this->m_context, bridge, strlen (bridge), "<we-modules>", JS_EVAL_TYPE_MODULE);
+    if (JS_IsException (bridged)) {
+	logJSException (this->m_context, "installBuiltins (modules)");
+    }
+    JS_FreeValue (this->m_context, bridged);
     this->m_builtinsInstalled = true;
 }
 
 // ---------------------------------------------------------------------------
 // Layer-script API (Phase 2)
 // ---------------------------------------------------------------------------
+
+namespace {
+/**
+ * Text layer scripts are wrapped into a function, where ES module imports are a syntax error. Turn them into
+ * plain variables bound to the built-in modules (installed as globalThis.__weModules), e.g.
+ *   import * as WEMath from 'WEMath';  →  var WEMath = …['WEMath'];
+ *   import { mix, clamp as c } from 'WEMath';  →  var mix = ….mix, c = ….clamp;
+ */
+std::string rewriteModuleImports (const std::string& source) {
+    static const std::regex statement (
+	R"re(\bimport\s+(?:(\*\s*as\s+[A-Za-z_$][\w$]*)|(\{[^}]*\})|([A-Za-z_$][\w$]*))?\s*(?:from\s*)?['"]([^'"]+)['"]\s*;?)re"
+    );
+    std::string result;
+    auto last = source.cbegin ();
+    for (auto it = std::sregex_iterator (source.begin (), source.end (), statement); it != std::sregex_iterator ();
+	 ++it) {
+	const auto& match = *it;
+	result.append (last, match[0].first);
+	last = match[0].second;
+	const std::string module = "((globalThis.__weModules || {})['" + match[4].str () + "'] || {})";
+	if (match[1].matched) {
+	    const std::string name = match[1].str ().substr (match[1].str ().find_last_of (" \t*") + 1);
+	    result += "var " + name + " = " + module + ";";
+	} else if (match[2].matched) {
+	    static const std::regex binding (R"re(([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?)re");
+	    const std::string list = match[2].str ();
+	    std::string declarations;
+	    for (auto b = std::sregex_iterator (list.begin (), list.end (), binding); b != std::sregex_iterator ();
+		 ++b) {
+		const std::string imported = (*b)[1].str ();
+		const std::string local = (*b)[2].matched ? (*b)[2].str () : imported;
+		declarations += (declarations.empty () ? "var " : ", ") + local + " = " + module + "." + imported;
+	    }
+	    result += declarations.empty () ? "" : declarations + ";";
+	} else if (match[3].matched) {
+	    result += "var " + match[3].str () + " = " + module + ".default;";
+	}
+    }
+    result.append (last, source.cend ());
+    return result;
+}
+} // namespace
 
 void ScriptEngine::ensureLayerRegistry () {
     if (this->m_layerRegistryReady || !this->m_context) {
@@ -362,6 +415,7 @@ ScriptLayerHandle ScriptEngine::createLayerScript (
     while ((pos = body.find ("export ")) != std::string::npos) {
 	body.erase (pos, 7);
     }
+    body = rewriteModuleImports (body);
 
     // The IIFE gives every layer its own closure for top-level vars and
     // functions, so two layers that both define `function update()` or a
