@@ -41,6 +41,11 @@ public:
      */
     [[nodiscard]] static ResolvedTransform localTransform (const Object& object);
 
+    /**
+     * @return Whether a group (or layer) this object sits in is hidden; hiding a parent hides its children
+     */
+    [[nodiscard]] bool hiddenByParent () const;
+
 private:
     Wallpapers::CScene& m_scene;
     const Object& m_object;

@@ -80,6 +80,28 @@ CObject::ResolvedTransform CObject::resolveTransform (const Object& object) cons
     return resolved;
 }
 
+bool CObject::hiddenByParent () const {
+    constexpr int kMaxParentDepth = 32;
+    const Object* current = &this->m_object;
+
+    // bounded like resolveTransform, so a cycle in broken scene files can't hang the frame
+    for (int depth = 0; depth < kMaxParentDepth && current->parent.has_value (); depth++) {
+	const auto* parent = this->getScene ().getObject (current->parent.value ());
+
+	if (parent == nullptr) {
+	    return false;
+	}
+
+	current = &parent->getObject ();
+
+	if (!current->groupVisible->value->getBool ()) {
+	    return true;
+	}
+    }
+
+    return false;
+}
+
 void CObject::setup () { }
 void CObject::render () { }
 
