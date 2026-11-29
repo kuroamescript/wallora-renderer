@@ -376,10 +376,10 @@ void CPass::setupRenderUniforms () {
 		break;
 	    // TODO: THESE MIGHT NEED SPECIAL TREATMENT? IDK ONLY SUPPORT 1 FOR NOW
 	    case Vector4:
-		glUniform4fv (value->id, 1, glm::value_ptr (*static_cast<const glm::vec4*> (value->value)));
+		glUniform4fv (value->id, value->count, glm::value_ptr (*static_cast<const glm::vec4*> (value->value)));
 		break;
 	    case Vector3:
-		glUniform3fv (value->id, 1, glm::value_ptr (*static_cast<const glm::vec3*> (value->value)));
+		glUniform3fv (value->id, value->count, glm::value_ptr (*static_cast<const glm::vec3*> (value->value)));
 		break;
 	    case Vector2:
 		glUniform2fv (value->id, 1, glm::value_ptr (*static_cast<const glm::vec2*> (value->value)));
@@ -890,6 +890,8 @@ void CPass::setupUniforms () {
     // lighting variables
     this->addUniform ("g_LightAmbientColor", &sceneData.colors.ambient->value->getVec3 ());
     this->addUniform ("g_LightSkylightColor", &sceneData.colors.skylight->value->getVec3 ());
+    this->addUniform ("g_LightsPosition", scene.getLightPositions (), 4);
+    this->addUniform ("g_LightsColorPremultiplied", scene.getLightColors (), 3);
     // object brightness, alpha and color
     this->addUniform ("g_Brightness", &renderable.getBrightness ());
     this->addUniform ("g_UserAlpha", &renderable.getUserAlpha ());
@@ -1103,8 +1105,8 @@ void CPass::addUniform (const std::string& name, glm::vec3 value) {
     this->addUniform (name, UniformType::Vector3, value);
 }
 
-void CPass::addUniform (const std::string& name, const glm::vec3* value) {
-    this->addUniform (name, UniformType::Vector3, value, 1);
+void CPass::addUniform (const std::string& name, const glm::vec3* value, const int count) {
+    this->addUniform (name, UniformType::Vector3, value, count);
 }
 
 void CPass::addUniform (const std::string& name, const glm::vec3** value) {
@@ -1115,8 +1117,8 @@ void CPass::addUniform (const std::string& name, const glm::vec4 value) {
     this->addUniform (name, UniformType::Vector4, value);
 }
 
-void CPass::addUniform (const std::string& name, const glm::vec4* value) {
-    this->addUniform (name, UniformType::Vector4, value, 1);
+void CPass::addUniform (const std::string& name, const glm::vec4* value, const int count) {
+    this->addUniform (name, UniformType::Vector4, value, count);
 }
 
 void CPass::addUniform (const std::string& name, const glm::vec4** value) {

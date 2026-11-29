@@ -624,4 +624,19 @@ public:
 	Object (std::move (data)), TextData (std::move (textData)) { };
     ~Text () override = default;
 };
+
+struct LightData {
+    /** "point" is the older light that genericimage2 and friends read; lpoint, lspot... are LightingV1 lights */
+    std::string type;
+    UserSettingUniquePtr color;
+    UserSettingUniquePtr intensity;
+    UserSettingUniquePtr radius;
+};
+
+class Light : public Object, public LightData {
+public:
+    explicit Light (ObjectData data, LightData lightData) noexcept :
+	Object (std::move (data)), LightData (std::move (lightData)) { };
+    ~Light () override = default;
+};
 } // namespace WallpaperEngine::Data::Model
