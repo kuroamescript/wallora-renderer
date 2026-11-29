@@ -980,6 +980,8 @@ void WallpaperApplication::render () {
 	g_TimeLast = g_Time;
 	// calculate the current time value
 	g_Time = m_videoDriver->getRenderTime ();
+	// move timeline animations before anything reads their values this frame
+	DynamicValue::advanceAnimations (g_Time);
 	// update audio recorder
 	m_audioDriver->update ();
 	// update the media source
