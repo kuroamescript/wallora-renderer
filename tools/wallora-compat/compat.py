@@ -51,7 +51,7 @@ def assets_dir(workshop):
 
 def renderer_command(renderer):
     """(argv prefix, working dir, env) for a renderer build folder or a command on PATH."""
-    path = Path(renderer)
+    path = Path(renderer).resolve()   # absolute: the renderer runs inside its own folder
     if path.is_dir():
         # the build folder itself first: its libcef.so sits next to Chromium's data files
         env = dict(os.environ, LD_LIBRARY_PATH=f"{path}:{path / 'lib'}:{os.environ.get('LD_LIBRARY_PATH', '')}")
