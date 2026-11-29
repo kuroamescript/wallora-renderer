@@ -16,7 +16,6 @@
 #include "WallpaperEngine/Scripting/Builtins.generated.h"
 #include "quickjs.h"
 
-#include <regex>
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -28,6 +27,7 @@
 #include <optional>
 #include <poll.h>
 #include <ranges>
+#include <regex>
 #include <signal.h>
 #include <spawn.h>
 #include <sstream>
@@ -127,6 +127,7 @@ static void jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source)
 
     if (tag == JS_TAG_BOOL) {
 	source.update (static_cast<bool> (JS_VALUE_GET_BOOL (val)), DynamicValue::UpdateSource::Script);
+	return;
     }
 
     if (JS_TAG_IS_FLOAT64 (tag)) {
@@ -168,11 +169,14 @@ static void jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source)
 	    return;
 	}
 
+	JS_ToFloat64 (ctx, &zVal, z);
+
 	if (!JS_IsNumber (w)) {
 	    source.update (glm::vec3 (xVal, yVal, zVal), DynamicValue::UpdateSource::Script);
 	    return;
 	}
 
+	JS_ToFloat64 (ctx, &wVal, w);
 	source.update (glm::vec4 (xVal, yVal, zVal, wVal), DynamicValue::UpdateSource::Script);
     }
 }
@@ -255,6 +259,10 @@ ScriptEngine::~ScriptEngine () {
 
     for (const auto& module : this->m_scriptModules | std::views::values) {
 	JS_FreeValue (this->m_context, module.module);
+    }
+
+    for (const auto& layer : this->m_layerObjects | std::views::values) {
+	JS_FreeValue (this->m_context, layer);
     }
 
     JS_FreeValue (this->m_context, this->m_globalThis);
@@ -619,77 +627,63 @@ JSValue ScriptEngine::call (JSValue module, int argc, JSValue argv[], const char
     return JS_Call (this->m_context, function, module, argc, argv);
 }
 
-void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentValue, ScriptableObject& object) {
-    const auto source = currentValue.getScriptSource ();
+void ScriptEngine::enterModule (LoadedModule& module) {
+    this->m_runningModule = &module;
+    JS_SetPropertyStr (this->m_context, this->m_globalThis, "thisLayer", JS_DupValue (this->m_context, module.layer));
+}
 
-    if (!source.has_value ()) {
-	return;
-    }
-
-    auto it = this->m_scriptModules.find (key);
-
-    if (it != this->m_scriptModules.end ()) {
-	return;
-    }
-
-    // load the script and store it
-    JSValue module = JS_Eval (this->m_context, source->c_str (), source->size (), key.c_str (), JS_EVAL_TYPE_MODULE);
-
-    auto inserted = this->m_scriptModules.emplace (
-	key,
-	LoadedModule {
-	    .value = currentValue,
-	    .module = module,
-	}
-    );
-
-    if (!inserted.second) {
-	return;
-    }
-
-    JS_SetPropertyStr (this->m_context, this->m_globalThis, "thisLayer", this->m_adapters.object->instantiate (object));
-
-    // script properties do not need update as they're connected directly to the source data
-    this->m_runningModule = &inserted.first->second;
-
-    // check if there's an update method and run it
-    JSValue args[] = { this->dynamicToJs (currentValue) };
-    JSValue result = this->call (module, 1, args, "update");
-
-    ScopeGuard guard2 ([this, args, result] () {
+void ScriptEngine::runModuleFunction (LoadedModule& module, const char* name) {
+    JSValue args[] = { this->dynamicToJs (module.value) };
+    JSValue result = this->call (module.module, 1, args, name);
+    ScopeGuard guard ([this, args, result] () {
 	JS_FreeValue (this->m_context, result);
 	JS_FreeValue (this->m_context, args[0]);
     });
 
-    if (JS_IsException (result)) {
+    // no return value (or no such function) keeps the value as it is
+    if (JS_IsException (result) || JS_IsUndefined (result)) {
 	return;
     }
 
-    jsToDynamicValue (this->m_context, result, currentValue);
+    jsToDynamicValue (this->m_context, result, module.value);
+}
+
+void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentValue, ScriptableObject& object) {
+    const auto source = currentValue.getScriptSource ();
+
+    if (!source.has_value () || this->m_scriptModules.contains (key)) {
+	return;
+    }
+
+    auto layer = this->m_layerObjects.find (&object);
+
+    if (layer == this->m_layerObjects.end ()) {
+	layer = this->m_layerObjects.emplace (&object, this->m_adapters.object->instantiate (object)).first;
+    }
+
+    auto& module
+	= this->m_scriptModules
+	      .emplace (key, LoadedModule { .value = currentValue, .module = JS_UNDEFINED, .layer = layer->second })
+	      .first->second;
+
+    // the module's top level already runs as this layer's script: createScriptProperties ().finish () reads the
+    // running module's stored values
+    this->enterModule (module);
+    module.module = JS_Eval (this->m_context, source->c_str (), source->size (), key.c_str (), JS_EVAL_TYPE_MODULE);
+
+    // Wallpaper Engine calls init once before the first update
+    this->runModuleFunction (module, "init");
+    this->runModuleFunction (module, "update");
 }
 
 void ScriptEngine::tick () {
     // run intervals
     this->m_engineObject->tick ();
 
-    // run any pending notifications
-
-    // run all update methods
+    // run all update methods, each as its own layer's script
     for (auto& module : this->m_scriptModules | std::views::values) {
-	this->m_runningModule = &module;
-
-	JSValue args[] = { this->dynamicToJs (module.value) };
-	JSValue result = this->call (module.module, 1, args, "update");
-	ScopeGuard guard ([result, args, this] () {
-	    JS_FreeValue (this->m_context, result);
-	    JS_FreeValue (this->m_context, args[0]);
-	});
-
-	if (JS_IsException (result)) {
-	    continue;
-	}
-
-	jsToDynamicValue (this->m_context, result, module.value);
+	this->enterModule (module);
+	this->runModuleFunction (module, "update");
     }
 }
 
