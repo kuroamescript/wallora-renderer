@@ -152,7 +152,7 @@ def check(command, workshop, assets, item, out, delay):
     if picture:
         result["kinds"].insert(0, picture)
         result["status"] = "broken"
-    elif result["kinds"] or (result["similarity"] is not None and result["similarity"] < 25):
+    elif result["kinds"]:   # similarity is shown, not judged: previews are often cropped, zoomed or branded
         result["status"] = "problems"
     else:
         result["status"] = "ok"
