@@ -132,13 +132,21 @@ def check(command, workshop, assets, item, out, delay):
     except (OSError, ValueError):
         return {"id": item, "title": "", "type": "?", "status": "skipped", "kinds": ["no project.json"]}
     kind = str(project.get("type", "")).lower()
+    content = kind
+    if "dependency" in project and kind in ("", "preset"):   # settings for another wallpaper, which it runs
+        kind = "preset"
+        try:
+            host = json.loads((workshop / str(project["dependency"]) / "project.json").read_text(encoding="utf-8-sig"))
+            content = str(host.get("type", "")).lower()
+        except (OSError, ValueError):
+            content = ""   # the renderer reports the missing host
     result = {"id": item, "title": str(project.get("title", "")), "type": kind, "kinds": [], "similarity": None}
-    if kind not in ("scene", "video", "web"):
+    if kind not in ("scene", "video", "web", "preset"):
         result.update(status="unsupported", kinds=[f"type {kind or 'unknown'}"])
         return result
     # real time before the screenshot: frames alone pass in a split second, but scenes fade in from black
     # ("camerafade") and web pages need time to load
-    command = (command[0], command[1], dict(command[2], WALLORA_SCREENSHOT_SECONDS="12" if kind == "web" else "4"))
+    command = (command[0], command[1], dict(command[2], WALLORA_SCREENSHOT_SECONDS="12" if content == "web" else "4"))
     png, log, crashed = render(command, workshop, assets, item, out, delay)
     result["kinds"] = [name for name, pattern in LOG_KINDS if pattern.search(log)]
     if crashed:
