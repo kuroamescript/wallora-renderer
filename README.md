@@ -12,6 +12,13 @@
 > - Workshop shaders written for Wallpaper Engine's HLSL compiler build more often: mismatched vector sizes,
 >   numeric conditions, non-constant global constants, unbalanced `#if`/`#endif` (the latter from
 >   [#698](https://github.com/Almamu/linux-wallpaperengine/pull/698)).
+> - Web wallpapers start: libcef is linked directly into the executable
+>   ([#628](https://github.com/Almamu/linux-wallpaperengine/issues/628)), and Chromium no longer waits for the
+>   desktop keyring.
+> - Shaders that drivers reject because of implicit vector casts HLSL allows (e.g. NVIDIA C7011) are accepted.
+> - Workshop JSON files with trailing commas load, virtual files are rewound on every open, and text layer scripts
+>   can use module imports (`import * as WEMath from 'WEMath'`).
+> - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.
 > - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
 >   problems affect how many of them.
 >
