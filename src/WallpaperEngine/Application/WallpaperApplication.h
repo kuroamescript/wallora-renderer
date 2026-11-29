@@ -83,11 +83,11 @@ public:
 
 private:
     /**
-     * Sets up an asset locator for the given background
+     * Sets up an asset locator that reads a background's files from the given folders, highest priority first
      *
-     * @param bg
+     * @param folders
      */
-    AssetLocatorUniquePtr setupAssetLocator (const std::string& bg) const;
+    AssetLocatorUniquePtr setupAssetLocator (const std::vector<std::filesystem::path>& folders) const;
     /**
      * Initializes subsystems required for application operation
      */
