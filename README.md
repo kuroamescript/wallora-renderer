@@ -18,6 +18,10 @@
 > - Shaders that drivers reject because of implicit vector casts HLSL allows (e.g. NVIDIA C7011) are accepted.
 > - Workshop JSON files with trailing commas load, virtual files are rewound on every open, and text layer scripts
 >   can use module imports (`import * as WEMath from 'WEMath'`).
+> - Workshop presets (saved settings for another wallpaper, `"dependency"` in project.json) play: the host's project
+>   runs with the preset's values ([#600](https://github.com/Almamu/linux-wallpaperengine/issues/600)).
+> - Web wallpapers follow `--fps`, upload only the changed parts of the page and stop without aborting
+>   (problems from [#680](https://github.com/Almamu/linux-wallpaperengine/issues/680)).
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.
 > - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
 >   problems affect how many of them.
