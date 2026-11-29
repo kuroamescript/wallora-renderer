@@ -32,6 +32,7 @@
 >   follows the description in [WallpaperMachine](https://github.com/MMFoundation/WallpaperMachine).
 > - Property scripts run as their own layer: `thisLayer` is the script's layer in every frame, `init ()` runs once,
 >   `scriptProperties` holds the script's own stored settings, and returned vectors keep all components.
+>   `input.cursorWorldPosition` and `input.cursorLeftDown` report the real cursor instead of fixed values.
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.
 > - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
 >   problems affect how many of them.
