@@ -2,7 +2,7 @@
 """Compatibility check: render every Workshop wallpaper once and sort out what is broken.
 
 Each wallpaper is rendered in a window and screenshotted. The result is checked for crashes,
-black or empty pictures, renderer errors in the log (grouped by kind) and how far the picture is
+black, empty or noise pictures, renderer errors in the log (grouped by kind) and how far the picture is
 from the wallpaper's own preview image. The report lists how many wallpapers each kind of error
 affects, so the most common problems can be fixed first.
 
@@ -18,7 +18,7 @@ Needs Pillow.
 import argparse, concurrent.futures, html, json, os, re, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
-from PIL import Image, ImageOps, ImageStat
+from PIL import Image, ImageChops, ImageOps, ImageStat
 
 STEAM_ROOTS = (Path.home() / ".local/share/Steam", Path.home() / ".steam/steam",
                Path.home() / ".var/app/com.valvesoftware.Steam/.local/share/Steam")
@@ -93,13 +93,17 @@ def render(command, workshop, assets, item, out, delay, timeout=45):
 
 
 def picture_checks(png):
-    """'black', 'blank' or None for a screenshot."""
-    stat = ImageStat.Stat(Image.open(png).convert("L"))
+    """'black', 'blank', 'noise' or None for a screenshot."""
+    grey = Image.open(png).convert("L")
+    stat = ImageStat.Stat(grey)
     mean, spread = stat.mean[0], stat.stddev[0]
     if mean < 4 and spread < 4:
         return "black"
     if spread < 2:
         return "blank"
+    # mean step between neighbouring pixels: wallpapers stay below 10, uninitialised GPU memory is around 55
+    if ImageStat.Stat(ImageChops.difference(grey, ImageChops.offset(grey, 1, 0))).mean[0] > 30:
+        return "noise"
     return None
 
 
