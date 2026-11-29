@@ -10,6 +10,7 @@
 #include "../TextureProvider.h"
 #include "WallpaperEngine/Scripting/ScriptableObject.h"
 
+#include <functional>
 #include <glm/vec3.hpp>
 #include <vector>
 
@@ -148,7 +149,9 @@ private:
 
     const Image& m_image;
     /** g_Color4 as Wallpaper Engine defines it: rgb = object color, a = object alpha */
-    mutable glm::vec4 m_color4 { 1.0f };
+    glm::vec4 m_color4 { 1.0f };
+    /** Stop keeping m_color4 in step with the object's color and alpha */
+    std::vector<std::function<void ()>> m_color4Listeners = {};
 
     std::vector<Effects::CPass*> m_passes = {};
     std::vector<MaterialPassUniquePtr> m_virtualPassess = {};

@@ -120,6 +120,14 @@ CImage::CImage (Wallpapers::CScene& scene, const Image& image) :
     this->registerProperty ("color", *image.color->value);
     this->registerProperty ("parallaxDepth", *image.parallaxDepth->value);
 
+    // passes bind g_Color4 to m_color4 once, so it has to follow every later change of color and alpha
+    // (timeline animations, scripts)
+    const auto updateColor4 = [this] (const DynamicValue&, DynamicValue::UpdateSource) {
+	this->m_color4 = glm::vec4 (this->getColor (), this->getAlpha ());
+    };
+    this->m_color4Listeners = { image.alpha->value->listen (updateColor4), image.color->value->listen (updateColor4) };
+    this->m_color4 = glm::vec4 (this->getColor (), this->getAlpha ());
+
     // get scene width and height to calculate positions
     auto scene_width = static_cast<float> (scene.getWidth ());
     auto scene_height = static_cast<float> (scene.getHeight ());
@@ -340,6 +348,10 @@ CImage::CImage (Wallpapers::CScene& scene, const Image& image) :
 }
 
 CImage::~CImage () {
+    for (const auto& stopListening : this->m_color4Listeners) {
+	stopListening ();
+    }
+
     this->m_texture->decrementUsageCount ();
 
     // delete passes first as they depend on the image's data
@@ -1433,12 +1445,9 @@ const float& CImage::getAlpha () const { return this->m_image.alpha->value->getF
 
 const glm::vec3& CImage::getColor () const { return this->m_image.color->value->getVec3 (); }
 
-const glm::vec4& CImage::getColor4 () const {
-    // Shaders like genericimage4 take the layer opacity from g_Color4.a (not g_Alpha), so the alpha
-    // has to be part of it; otherwise e.g. an alpha=0 dimming layer covers the whole scene in black.
-    this->m_color4 = glm::vec4 (this->m_image.color->value->getVec3 (), this->getAlpha ());
-    return this->m_color4;
-}
+// Shaders like genericimage4 take the layer opacity from g_Color4.a (not g_Alpha), so the alpha has to be part
+// of it; otherwise e.g. an alpha=0 dimming layer covers the whole scene in black.
+const glm::vec4& CImage::getColor4 () const { return this->m_color4; }
 
 const glm::vec3& CImage::getCompositeColor () const { return this->m_image.color->value->getVec3 (); }
 
