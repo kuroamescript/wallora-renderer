@@ -22,6 +22,11 @@
 >   runs with the preset's values ([#600](https://github.com/Almamu/linux-wallpaperengine/issues/600)).
 > - Web wallpapers follow `--fps`, upload only the changed parts of the page and stop without aborting
 >   (problems from [#680](https://github.com/Almamu/linux-wallpaperengine/issues/680)).
+> - Timeline (keyframe) animations of values play: opening fades, pulses, slow zooms
+>   ([#734](https://github.com/Almamu/linux-wallpaperengine/issues/734)). Object alpha, color and brightness reach
+>   the shaders when they change while the scene runs (before, every pass kept the value from setup).
+> - Particle turbulence (curl noise) uses analytic noise gradients: scenes with many particle systems need about
+>   a third of the CPU time.
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.
 > - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
 >   problems affect how many of them.
