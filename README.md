@@ -27,6 +27,9 @@
 >   the shaders when they change while the scene runs (before, every pass kept the value from setup).
 > - Particle turbulence (curl noise) uses analytic noise gradients: scenes with many particle systems need about
 >   a third of the CPU time.
+> - Hidden groups hide what is inside them (switchable variants, docks and media panels that are off by default).
+> - The scene's point lights light layers that use them (genericimage2 with lighting); the slot and color packing
+>   follows the description in [WallpaperMachine](https://github.com/MMFoundation/WallpaperMachine).
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.
 > - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
 >   problems affect how many of them.
