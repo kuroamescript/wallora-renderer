@@ -64,7 +64,22 @@ int scriptableobject_property_set (
 	return -1;
     }
 
-    return 0;
+    ScopeGuard guard ([=] { JS_FreeCString (ctx, name); });
+
+    // a missing value must not wipe a layer's position or visibility
+    if (JS_IsUndefined (val) || JS_IsNull (val)) {
+	return 1;
+    }
+
+    try {
+	// thisLayer.visible = false and the like change the layer itself
+	container->adapter.getEngine ().jsToDynamic (val, container->object.getProperty (name));
+    } catch (const std::exception& e) {
+	// unknown property or a value it cannot hold: ignored, like reading one gives undefined
+    }
+
+    // true even when ignored: strict mode scripts would throw on false and stop their update ()
+    return 1;
 }
 
 ScriptableObjectAdapter::ScriptableObjectAdapter (ScriptEngine& engine, std::string name) :

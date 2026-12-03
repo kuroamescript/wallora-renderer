@@ -119,6 +119,7 @@ CImage::CImage (Wallpapers::CScene& scene, const Image& image) :
     this->registerProperty ("alpha", *image.alpha->value);
     this->registerProperty ("color", *image.color->value);
     this->registerProperty ("parallaxDepth", *image.parallaxDepth->value);
+    this->registerGroupProperties ();
 
     // passes bind g_Color4 to m_color4 once, so it has to follow every later change of color and alpha
     // (timeline animations, scripts)

@@ -24,6 +24,7 @@ CParticle::CParticle (Wallpapers::CScene& scene, const Particle& particle) :
     this->registerProperty ("angles", *particle.angles->value);
     this->registerProperty ("visible", *particle.visible->value);
     this->registerProperty ("parallaxDepth", *particle.parallaxDepth->value);
+    this->registerGroupProperties ();
 
     this->detectTexture ();
     // Initialize random number generator with time-based seed

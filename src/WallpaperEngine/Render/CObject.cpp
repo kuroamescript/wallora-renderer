@@ -16,6 +16,21 @@ glm::vec2 rotateVec2 (const glm::vec2& value, const float angle) {
     const float sinAngle = std::sin (angle);
     return { value.x * cosAngle - value.y * sinAngle, value.x * sinAngle + value.y * cosAngle };
 }
+
+// the visibility a layer draws with: images, particles and texts have their own, scripts change that one
+bool isVisible (const Data::Model::Object& object) {
+    if (object.is<Image> ()) {
+	return object.as<Image> ()->visible->value->getBool ();
+    }
+    if (object.is<Particle> ()) {
+	return object.as<Particle> ()->visible->value->getBool ();
+    }
+    if (object.is<Text> ()) {
+	return object.as<Text> ()->visible->value->getBool ();
+    }
+
+    return object.groupVisible->value->getBool ();
+}
 } // namespace
 
 CObject::CObject (Wallpapers::CScene& scene, const Object& object) :
@@ -94,7 +109,7 @@ bool CObject::hiddenByParent () const {
 
 	current = &parent->getObject ();
 
-	if (!current->groupVisible->value->getBool ()) {
+	if (!isVisible (*current)) {
 	    return true;
 	}
     }

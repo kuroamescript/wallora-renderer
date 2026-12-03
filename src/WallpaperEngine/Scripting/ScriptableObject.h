@@ -23,6 +23,8 @@ public:
 
 protected:
     void registerProperty (const std::string& name, DynamicValue& value);
+    /** Registers the group transform and visibility for the properties a layer type has none of; call it last */
+    void registerGroupProperties ();
 
 private:
     std::map<std::string, PropertyEntry> m_properties;

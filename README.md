@@ -35,6 +35,13 @@
 > - Property scripts run as their own layer: `thisLayer` is the script's layer in every frame, `init ()` runs once,
 >   `scriptProperties` holds the script's own stored settings, and returned vectors keep all components.
 >   `input.cursorWorldPosition` and `input.cursorLeftDown` report the real cursor instead of fixed values.
+> - Property scripts really run: a module's `update`/`init` were never found (module evaluation returns a promise),
+>   `createScriptProperties ()` returned nothing, and writes to `thisLayer` were dropped. A layer's own visibility,
+>   scale and angles are no longer hidden behind its group values.
+> - `Vec2`/`Vec3`/`Vec4` are script classes with the documented methods, the built-in modules `WEMath`, `WEColor`
+>   (hue 0..1) and the missing `WEVector` are small script modules, and `engine` offers `canvasSize` and
+>   `registerAudioBuffers`. Timers no longer free callbacks that are still in use.
+> - A script error is logged once instead of every frame, and `console` can be replaced as in browsers.
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.
 > - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
 >   problems affect how many of them.

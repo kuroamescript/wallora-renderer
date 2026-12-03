@@ -8,8 +8,13 @@
 using namespace WallpaperEngine::Render;
 using namespace WallpaperEngine::Scripting;
 
-ScriptableObject::ScriptableObject (Wallpapers::CScene& scene, const Object& object) : CObject (scene, object) {
-    // register common dynamic values
+ScriptableObject::ScriptableObject (Wallpapers::CScene& scene, const Object& object) : CObject (scene, object) { }
+
+void ScriptableObject::registerGroupProperties () {
+    // only fills in what the layer type did not register: an image, particle or text draws with its own scale,
+    // angles and visibility, so scripts have to change those, not the group values parsed from the same keys
+    const auto& object = this->getObject ();
+
     this->registerProperty ("origin", *object.origin->value);
     this->registerProperty ("scale", *object.groupScale->value);
     this->registerProperty ("angles", *object.groupAngles->value);

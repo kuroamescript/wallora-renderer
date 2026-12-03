@@ -1,10 +1,9 @@
 #pragma once
 
-#include "Adapters/VectorAdapter.h"
+#include "Adapters/ScriptableObjectAdapter.h"
 #include "ConsoleObject.h"
 #include "EngineObject.h"
 #include "InputObject.h"
-#include "Modules/ScriptModule.h"
 #include "SceneObject.h"
 
 #include <chrono>
@@ -38,6 +37,9 @@ namespace Adapters {
 }
 using namespace WallpaperEngine::Data::Model;
 
+/** The module loader for scripts: compiles the built-in module (WEMath, WEColor, WEVector) they import */
+JSModuleDef* loadBuiltinModule (JSContext* ctx, const char* module, void* opaque);
+
 // Opaque handle returned by createLayerScript. 0 means invalid / not created.
 using ScriptLayerHandle = int;
 static constexpr ScriptLayerHandle kInvalidLayerHandle = 0;
@@ -45,15 +47,14 @@ static constexpr ScriptLayerHandle kInvalidLayerHandle = 0;
 class ScriptEngine {
 public:
     struct LoadedModule {
+	/** The property the script belongs to, as error messages name it */
+	std::string name;
 	DynamicValue& value;
 	JSValue module;
 	/** The script's thisLayer, owned by m_layerObjects */
 	JSValue layer;
     };
     struct JSObjectAdapters {
-	std::unique_ptr<Adapters::VectorAdapter<4>> vec4;
-	std::unique_ptr<Adapters::VectorAdapter<3>> vec3;
-	std::unique_ptr<Adapters::VectorAdapter<2>> vec2;
 	std::unique_ptr<Adapters::ScriptableObjectAdapter> object;
     };
 
@@ -67,6 +68,17 @@ public:
     JSValue getGlobalThis () const { return m_globalThis; }
     LoadedModule* getRunningModule () const { return m_runningModule; }
     JSValue dynamicToJs (DynamicValue& value) const;
+    /** A new Vec2, Vec3 or Vec4 script object, by the number of components */
+    JSValue newVector (std::initializer_list<float> components) const;
+    JSValue newVector (const glm::vec2& value) const;
+    JSValue newVector (const glm::vec3& value) const;
+    JSValue newVector (const glm::vec4& value) const;
+    /** Stores a script's value (number, boolean, string or vector) in a property */
+    void jsToDynamic (JSValue value, DynamicValue& target) const;
+    /** Logs what a script reports, each distinct message once: a script failing every frame would flood the log */
+    void logScriptMessage (const std::string& message, bool error);
+    /** Takes the pending exception and logs it, naming where it came from */
+    void logException (const char* context);
 
     /**
      * Evaluate a WallpaperEngine script's update() function.
@@ -138,9 +150,10 @@ public:
 
     const JSObjectAdapters& getAdapters () const { return m_adapters; }
     const Render::Wallpapers::CScene& getScene () const { return m_scene; }
-    const std::map<std::string, std::unique_ptr<Modules::ScriptModule>>& getModules () const { return m_modules; }
 
 private:
+    /** Runs a module's top level and returns its exports, or undefined (logged) if it fails */
+    JSValue evalModule (const std::string& source, const std::string& name);
     JSValue call (JSValue module, int argc, JSValueConst argv[], const char* name);
 
     void installBuiltins ();
@@ -160,10 +173,10 @@ private:
     std::unique_ptr<ConsoleObject> m_consoleObject;
     std::unique_ptr<ScriptPropertiesObject> m_scriptPropertiesObject;
 
-    std::map<std::string, std::unique_ptr<Modules::ScriptModule>> m_modules = {};
     std::map<std::string, LoadedModule> m_scriptModules = {};
     /** One thisLayer object per layer, so properties a script adds to it survive between frames */
     std::map<const ScriptableObject*, JSValue> m_layerObjects = {};
+    std::unordered_set<std::string> m_loggedMessages = {};
 
     LoadedModule* m_runningModule = nullptr;
 

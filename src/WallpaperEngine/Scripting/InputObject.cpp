@@ -13,13 +13,9 @@ JSValue get_cursor_world_position (JSContext* ctx, JSValueConst this_val, int ar
     // the cursor in scene units: the normalized position grows upwards like the scene's y axis
     const auto* position = scene.getMousePositionNormalized ();
 
-    JSValue result = scene.getScriptEngine ().getAdapters ().vec3->instantiate ();
-
-    JS_SetPropertyStr (ctx, result, "x", JS_NewFloat64 (ctx, position->x * scene.getWidth ()));
-    JS_SetPropertyStr (ctx, result, "y", JS_NewFloat64 (ctx, position->y * scene.getHeight ()));
-    JS_SetPropertyStr (ctx, result, "z", JS_NewFloat64 (ctx, 0.0));
-
-    return result;
+    return scene.getScriptEngine ().newVector (
+	{ position->x * static_cast<float> (scene.getWidth ()), position->y * static_cast<float> (scene.getHeight ()), 0.0f }
+    );
 }
 
 JSValue get_cursor_screen_position (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
@@ -27,12 +23,7 @@ JSValue get_cursor_screen_position (JSContext* ctx, JSValueConst this_val, int a
     auto* input = static_cast<InputObject*> (JS_GetAnyOpaque (this_val, &classId));
     auto position = input->getScene ().getMousePositionNormalized ();
 
-    JSValue result = input->getScene ().getScriptEngine ().getAdapters ().vec2->instantiate ();
-
-    JS_SetPropertyStr (ctx, result, "x", JS_NewFloat64 (ctx, position->x));
-    JS_SetPropertyStr (ctx, result, "y", JS_NewFloat64 (ctx, position->y));
-
-    return result;
+    return input->getScene ().getScriptEngine ().newVector ({ position->x, position->y });
 }
 
 JSValue get_cursor_left_down (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {

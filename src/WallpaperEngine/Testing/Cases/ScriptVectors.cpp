@@ -1,0 +1,119 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <string>
+
+#include "WallpaperEngine/Scripting/Builtins.generated.h"
+#include "WallpaperEngine/Scripting/ScriptEngine.h"
+#include "quickjs.h"
+
+namespace {
+// runs the scene script builtins and then the given expression, returning it as a string. A module expression
+// (one that imports) leaves its result in globalThis.result instead
+std::string evaluate (const std::string& expression, bool module = false) {
+    JSRuntime* runtime = JS_NewRuntime ();
+    JSContext* context = JS_NewContext (runtime);
+    JS_SetModuleLoaderFunc (runtime, nullptr, WallpaperEngine::Scripting::loadBuiltinModule, nullptr);
+    const std::string builtins = WallpaperEngine::Scripting::SCENE_SCRIPT_BUILTINS;
+    JS_FreeValue (context, JS_Eval (context, builtins.c_str (), builtins.size (), "<builtins>", JS_EVAL_TYPE_GLOBAL));
+
+    JSValue result = JS_Eval (
+	context, expression.c_str (), expression.size (), "<test>", module ? JS_EVAL_TYPE_MODULE : JS_EVAL_TYPE_GLOBAL
+    );
+
+    // a module evaluates to a promise, rejected when the module throws
+    if (module && !JS_IsException (result)) {
+	const JSValue promise = result;
+	const JSValue global = JS_GetGlobalObject (context);
+	result = JS_PromiseState (context, promise) == JS_PROMISE_REJECTED
+	    ? JS_PromiseResult (context, promise)
+	    : JS_GetPropertyStr (context, global, "result");
+	JS_FreeValue (context, global);
+	JS_FreeValue (context, promise);
+    }
+
+    const char* text = JS_ToCString (context, JS_IsException (result) ? JS_GetException (context) : result);
+    std::string output = text == nullptr ? "" : text;
+
+    JS_FreeCString (context, text);
+    JS_FreeValue (context, result);
+    JS_FreeContext (context);
+    JS_FreeRuntime (runtime);
+    return output;
+}
+} // namespace
+
+TEST_CASE ("Script vectors are built from numbers, vectors and strings") {
+    CHECK (evaluate ("new Vec3 (1, 2, 3).toString ()") == "1 2 3");
+    CHECK (evaluate ("new Vec3 (2).toString ()") == "2 2 2");
+    CHECK (evaluate ("new Vec3 (1, 2).toString ()") == "1 2 0");
+    CHECK (evaluate ("new Vec3 ().toString ()") == "0 0 0");
+    CHECK (evaluate ("new Vec3 ('4 5 6').toString ()") == "4 5 6");
+    CHECK (evaluate ("new Vec3 (new Vec2 (1, 2)).toString ()") == "1 2 0");
+    CHECK (evaluate ("new Vec4 (1, 2, 3, 4).toString ()") == "1 2 3 4");
+}
+
+TEST_CASE ("Script vector methods keep the receiver first and return new vectors") {
+    CHECK (evaluate ("const a = new Vec3 (1, 2, 3); a.subtract (new Vec3 (4, 5, 6)); a.toString ()") == "1 2 3");
+    CHECK (evaluate ("new Vec3 (1, 2, 3).subtract (new Vec3 (4, 5, 6)).toString ()") == "-3 -3 -3");
+    CHECK (evaluate ("new Vec2 (1, 2).divide (2).toString ()") == "0.5 1");
+    CHECK (evaluate ("new Vec2 (0, 10).mix (new Vec2 (10, 20), 0.25).toString ()") == "2.5 12.5");
+    CHECK (evaluate ("new Vec3 (1, 0, 0).cross (new Vec3 (0, 1, 0)).toString ()") == "0 0 1");
+    CHECK (evaluate ("new Vec3 (1, 2, 3).add (new Vec2 (1, 1)).toString ()") == "2 3 3");
+    CHECK (evaluate ("new Vec4 (1, 2, 3, 4).min (new Vec4 (2)).toString ()") == "1 2 2 2");
+    CHECK (evaluate ("new Vec2 (3, 4).length ()") == "5");
+    CHECK (evaluate ("new Vec2 (3, 4).lengthSqr ()") == "25");
+    CHECK (evaluate ("new Vec3 (1, -1, 0).reflect (new Vec3 (0, 1, 0)).toString ()") == "1 1 0");
+}
+
+TEST_CASE ("Scripts import the built-in modules") {
+    CHECK (
+	evaluate (
+	    "import { mix, smoothStep } from 'WEMath'; globalThis.result = [mix (2, 4, 0.5), smoothStep (0, 1, 2)];",
+	    true
+	)
+	== "3,1"
+    );
+    CHECK (
+	evaluate (
+	    "import * as WEVector from 'WEVector'; globalThis.result = WEVector.angleVector2 (90).round ();", true
+	)
+	== "0 1"
+    );
+    CHECK (
+	evaluate ("import { vectorAngle2 } from 'WEVector'; globalThis.result = vectorAngle2 (new Vec2 (0, 1));", true)
+	== "90"
+    );
+    // hue is 0..1 and wraps: a running time cycles through the colors
+    CHECK (
+	evaluate (
+	    "import { hsv2rgb } from 'WEColor'; globalThis.result = hsv2rgb ({ x: 2 / 3, y: 1, z: 1 }).round ();", true
+	)
+	== "0 0 1"
+    );
+    CHECK (
+	evaluate (
+	    "import { hsv2rgb } from 'WEColor'; globalThis.result = hsv2rgb ({ x: 1 / 3 + 5, y: 1, z: 1 }).round ();",
+	    true
+	)
+	== "0 1 0"
+    );
+    CHECK (
+	evaluate (
+	    "import { rgb2hsv } from 'WEColor'; globalThis.result = rgb2hsv (new Vec3 (0, 0, 1)).multiply (3).round "
+	    "();",
+	    true
+	)
+	== "2 3 3"
+    );
+    CHECK (
+	evaluate (
+	    "import { normalizeColor } from 'WEColor'; globalThis.result = normalizeColor ({ x: 255, y: 0, z: 51 });",
+	    true
+	)
+	== "1 0 0.2"
+    );
+    CHECK (
+	evaluate ("import 'WEMissing'; globalThis.result = 1;", true)
+	== "ReferenceError: could not load module 'WEMissing'"
+    );
+}

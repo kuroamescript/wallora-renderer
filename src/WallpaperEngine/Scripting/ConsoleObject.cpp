@@ -7,43 +7,27 @@
 
 using namespace WallpaperEngine::Scripting;
 
-JSValue console_log (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    if (argc < 1) {
-	return JS_UNDEFINED;
-    }
-
-    std::stringstream stream;
+namespace {
+/** console.log (magic 0) and console.error (magic 1): the arguments joined by spaces, like browsers print them */
+JSValue console_write (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv, int error) {
+    std::string message;
 
     for (int i = 0; i < argc; i++) {
-	const char* str = JS_ToCString (ctx, argv[i]);
-	ScopeGuard guard ([ctx, str] { JS_FreeCString (ctx, str); });
+	const char* text = JS_ToCString (ctx, argv[i]);
 
-	stream << str;
+	// a symbol, or a toString () that throws
+	if (text == nullptr) {
+	    return JS_EXCEPTION;
+	}
+
+	message += (i > 0 ? " " : "") + std::string (text);
+	JS_FreeCString (ctx, text);
     }
 
-    sLog.out (stream.str ());
-
+    static_cast<ScriptEngine*> (JS_GetContextOpaque (ctx))->logScriptMessage (message, error != 0);
     return JS_UNDEFINED;
 }
-
-JSValue console_error (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    if (argc < 1) {
-	return JS_UNDEFINED;
-    }
-
-    std::stringstream stream;
-
-    for (int i = 0; i < argc; i++) {
-	const char* str = JS_ToCString (ctx, argv[i]);
-	ScopeGuard guard ([ctx, str] { JS_FreeCString (ctx, str); });
-
-	stream << str;
-    }
-
-    sLog.error (stream.str ());
-
-    return JS_UNDEFINED;
-}
+} // namespace
 
 ConsoleObject::ConsoleObject (ScriptEngine& engine, Render::Wallpapers::CScene& scene) :
     m_scene (scene), m_engine (engine), m_classId (0) {
@@ -56,13 +40,16 @@ ConsoleObject::ConsoleObject (ScriptEngine& engine, Render::Wallpapers::CScene& 
 
     // set properties
     JS_SetOpaque (this->m_instance, this);
+    // writable, as in browsers: obfuscated scripts replace the methods to silence themselves
     JS_DefinePropertyValueStr (
 	this->m_engine.getContext (), this->m_instance, "log",
-	JS_NewCFunction (this->m_engine.getContext (), console_log, "log", 1), JS_PROP_ENUMERABLE
+	JS_NewCFunctionMagic (this->m_engine.getContext (), console_write, "log", 1, JS_CFUNC_generic_magic, 0),
+	JS_PROP_C_W_E
     );
     JS_DefinePropertyValueStr (
 	this->m_engine.getContext (), this->m_instance, "error",
-	JS_NewCFunction (this->m_engine.getContext (), console_error, "error", 1), JS_PROP_ENUMERABLE
+	JS_NewCFunctionMagic (this->m_engine.getContext (), console_write, "error", 1, JS_CFUNC_generic_magic, 1),
+	JS_PROP_C_W_E
     );
 }
 

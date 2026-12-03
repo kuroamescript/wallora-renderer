@@ -260,19 +260,23 @@ set_target_properties(ceflib
 ADD_LOGICAL_TARGET(libcef_lib "${CEF_LIB_DEBUG}" "${CEF_LIB_RELEASE}")
 PRINT_CEF_CONFIG()
 
-# Embed scene-script builtins (builtins.js) into a generated header, so the JS can
-# live in its own file (lint/syntax-highlight friendly) instead of an inline literal.
+# Embed the scene-script builtins (builtins.js) and built-in modules into a generated header, so the JS can
+# live in its own files (lint/syntax-highlight friendly) instead of inline literals.
 # Added to the global include_directories so both the library and the tests target
 # (which recompiles the common sources) can find the generated header.
 set(WPENGINE_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
-set(WPENGINE_BUILTINS_JS "${CMAKE_CURRENT_SOURCE_DIR}/src/WallpaperEngine/Scripting/resources/builtins.js")
-file(READ "${WPENGINE_BUILTINS_JS}" WPENGINE_SCRIPT_BUILTINS)
+set(WPENGINE_SCRIPT_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/WallpaperEngine/Scripting/resources")
+file(READ "${WPENGINE_SCRIPT_RESOURCES}/builtins.js" WPENGINE_SCRIPT_BUILTINS)
+foreach(module WEMath WEColor WEVector)
+    file(READ "${WPENGINE_SCRIPT_RESOURCES}/${module}.js" WPENGINE_SCRIPT_${module})
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${WPENGINE_SCRIPT_RESOURCES}/${module}.js")
+endforeach()
 configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/WallpaperEngine/Scripting/resources/Builtins.generated.h.in"
+    "${WPENGINE_SCRIPT_RESOURCES}/Builtins.generated.h.in"
     "${WPENGINE_GENERATED_DIR}/WallpaperEngine/Scripting/Builtins.generated.h"
     @ONLY)
 # re-run configuration (regenerating the header) whenever the .js changes
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${WPENGINE_BUILTINS_JS}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${WPENGINE_SCRIPT_RESOURCES}/builtins.js")
 
 include_directories(
     ${WPENGINE_GENERATED_DIR}
@@ -522,17 +526,9 @@ set(COMMON_SOURCES
 
     src/WallpaperEngine/Scripting/Adapters/ObjectAdapter.h
     src/WallpaperEngine/Scripting/Adapters/ObjectAdapter.cpp
-    src/WallpaperEngine/Scripting/Adapters/VectorAdapter.h
-    src/WallpaperEngine/Scripting/Adapters/VectorAdapter.cpp
     src/WallpaperEngine/Scripting/Adapters/ScriptableObjectAdapter.h
     src/WallpaperEngine/Scripting/Adapters/ScriptableObjectAdapter.cpp
 
-    src/WallpaperEngine/Scripting/Modules/ColorModule.h
-    src/WallpaperEngine/Scripting/Modules/ColorModule.cpp
-    src/WallpaperEngine/Scripting/Modules/MathModule.h
-    src/WallpaperEngine/Scripting/Modules/MathModule.cpp
-    src/WallpaperEngine/Scripting/Modules/ScriptModule.h
-    src/WallpaperEngine/Scripting/Modules/ScriptModule.cpp
 
     src/WallpaperEngine/Scripting/ConsoleObject.h
     src/WallpaperEngine/Scripting/ConsoleObject.cpp
@@ -569,6 +565,7 @@ if(BUILD_TESTING)
         src/WallpaperEngine/Testing/Cases/MouseCoordinates.cpp
         src/WallpaperEngine/Testing/Cases/NoiseUtils.cpp
         src/WallpaperEngine/Testing/Cases/PropertyParser.cpp
+        src/WallpaperEngine/Testing/Cases/ScriptVectors.cpp
         src/WallpaperEngine/Testing/Cases/PulseAudioPlayingDetector.cpp)
 endif()
 

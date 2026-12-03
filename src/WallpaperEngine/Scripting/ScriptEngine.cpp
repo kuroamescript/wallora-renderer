@@ -1,9 +1,6 @@
 #include "ScriptEngine.h"
 
 #include "Adapters/ScriptableObjectAdapter.h"
-#include "Modules/ColorModule.h"
-#include "Modules/MathModule.h"
-#include "Modules/ScriptModule.h"
 #include "ScriptPropertiesObject.h"
 #include "ScriptableObject.h"
 #include "WallpaperEngine/Audio/AudioContext.h"
@@ -71,17 +68,28 @@ void scriptengine_dump (JSContext* ctx, JSValueConst obj) {
     js_free (ctx, props);
 }
 
-JSModuleDef* scriptengine_module_loader (JSContext* ctx, const char* module, void* opaque) {
-    const auto* scriptEngine = static_cast<ScriptEngine*> (opaque);
+JSModuleDef* WallpaperEngine::Scripting::loadBuiltinModule (JSContext* ctx, const char* module, void* opaque) {
+    const auto it = std::ranges::find (SCENE_SCRIPT_MODULES, std::string_view (module), [] (const auto& entry) {
+	return entry.first;
+    });
 
-    const auto& modules = scriptEngine->getModules ();
-    const auto it = modules.find (module);
-
-    if (it == modules.end ()) {
+    if (it == std::end (SCENE_SCRIPT_MODULES)) {
+	JS_ThrowReferenceError (ctx, "could not load module '%s'", module);
 	return nullptr;
     }
 
-    return it->second->getDefinition ();
+    // the context keeps the compiled module by name, so this runs once per module
+    const JSValue compiled = JS_Eval (
+	ctx, it->second.data (), it->second.size (), module, JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY
+    );
+
+    if (JS_IsException (compiled)) {
+	return nullptr;
+    }
+
+    auto* definition = static_cast<JSModuleDef*> (JS_VALUE_GET_PTR (compiled));
+    JS_FreeValue (ctx, compiled);
+    return definition;
 }
 
 JSValue ScriptEngine::dynamicToJs (DynamicValue& value) const {
@@ -97,14 +105,41 @@ JSValue ScriptEngine::dynamicToJs (DynamicValue& value) const {
 	case DynamicValue::Boolean:
 	    return JS_NewBool (this->m_context, value.getBool ());
 	case DynamicValue::Vec2:
-	    return this->m_adapters.vec2->instantiate (value);
+	    return this->newVector (value.getVec2 ());
 	case DynamicValue::Vec3:
-	    return this->m_adapters.vec3->instantiate (value);
+	    return this->newVector (value.getVec3 ());
 	case DynamicValue::Vec4:
-	    return this->m_adapters.vec4->instantiate (value);
+	    return this->newVector (value.getVec4 ());
 	default:
 	    return JS_UNDEFINED;
     }
+}
+
+JSValue ScriptEngine::newVector (std::initializer_list<float> components) const {
+    // Vec2, Vec3 and Vec4 are the classes builtins.js defines
+    const std::string name = "Vec" + std::to_string (components.size ());
+    const JSValue constructor = JS_GetPropertyStr (this->m_context, this->m_globalThis, name.c_str ());
+    ScopeGuard guard ([this, constructor] { JS_FreeValue (this->m_context, constructor); });
+    JSValue args[4];
+    int count = 0;
+
+    for (const float component : components) {
+	if (count < 4) {
+	    args[count++] = JS_NewFloat64 (this->m_context, component);
+	}
+    }
+
+    return JS_CallConstructor (this->m_context, constructor, count, args);
+}
+
+JSValue ScriptEngine::newVector (const glm::vec2& value) const { return this->newVector ({ value.x, value.y }); }
+
+JSValue ScriptEngine::newVector (const glm::vec3& value) const {
+    return this->newVector ({ value.x, value.y, value.z });
+}
+
+JSValue ScriptEngine::newVector (const glm::vec4& value) const {
+    return this->newVector ({ value.x, value.y, value.z, value.w });
 }
 
 static void jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source) {
@@ -181,6 +216,10 @@ static void jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source)
     }
 }
 
+void ScriptEngine::jsToDynamic (JSValue value, DynamicValue& target) const {
+    jsToDynamicValue (this->m_context, value, target);
+}
+
 ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& mediaSource) :
     m_scene (scene), m_mediaSource (mediaSource) {
     this->m_unregisterMediaUpdateCallback
@@ -211,11 +250,10 @@ ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& media
     }
 
     this->m_globalThis = JS_GetGlobalObject (this->m_context);
+    // lets functions the scripts call find their way back to this engine
+    JS_SetContextOpaque (this->m_context, this);
 
     this->m_adapters = {
-	.vec4 = std::unique_ptr<Adapters::VectorAdapter<4>> (new Adapters::VectorAdapter<4> (*this)),
-	.vec3 = std::unique_ptr<Adapters::VectorAdapter<3>> (new Adapters::VectorAdapter<3> (*this)),
-	.vec2 = std::unique_ptr<Adapters::VectorAdapter<2>> (new Adapters::VectorAdapter<2> (*this)),
 	.object
 	= std::unique_ptr<Adapters::ScriptableObjectAdapter> (new Adapters::ScriptableObjectAdapter (*this, "ILayer")),
     };
@@ -226,13 +264,7 @@ ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& media
     this->m_consoleObject = std::make_unique<ConsoleObject> (*this, scene);
     this->m_scriptPropertiesObject = std::make_unique<ScriptPropertiesObject> (*this, scene);
 
-    auto wemath = std::make_unique<Modules::MathModule> (*this);
-    auto wecolor = std::make_unique<Modules::ColorModule> (*this);
-
-    this->m_modules.emplace (wemath->getName (), std::move (wemath));
-    this->m_modules.emplace (wecolor->getName (), std::move (wecolor));
-
-    JS_SetModuleLoaderFunc (this->m_runtime, nullptr, scriptengine_module_loader, this);
+    JS_SetModuleLoaderFunc (this->m_runtime, nullptr, loadBuiltinModule, nullptr);
     // setup scene objects and other things
     this->installBuiltins ();
     // add engine to the global
@@ -246,7 +278,7 @@ ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& media
 	this->m_context, this->m_globalThis, "thisScene", this->m_sceneObject->getInstance (), JS_PROP_ENUMERABLE
     );
     JS_DefinePropertyValueStr (
-	this->m_context, this->m_globalThis, "console", this->m_consoleObject->getInstance (), JS_PROP_ENUMERABLE
+	this->m_context, this->m_globalThis, "console", this->m_consoleObject->getInstance (), JS_PROP_C_W_E
     );
     JS_DefinePropertyValueStr (
 	this->m_context, this->m_globalThis, "shared", JS_NewObject (this->m_context), JS_PROP_ENUMERABLE
@@ -267,9 +299,6 @@ ScriptEngine::~ScriptEngine () {
 
     JS_FreeValue (this->m_context, this->m_globalThis);
 
-    this->m_adapters.vec4.reset ();
-    this->m_adapters.vec3.reset ();
-    this->m_adapters.vec2.reset ();
     this->m_adapters.object.reset ();
 
     this->m_consoleObject.reset ();
@@ -277,7 +306,6 @@ ScriptEngine::~ScriptEngine () {
     this->m_inputObject.reset ();
     this->m_sceneObject.reset ();
     this->m_scriptPropertiesObject.reset ();
-    this->m_modules.clear ();
     this->m_scriptModules.clear ();
 
     if (this->m_context) {
@@ -288,17 +316,38 @@ ScriptEngine::~ScriptEngine () {
     }
 }
 
-/// Helper to check for and log JS exceptions
-static void logJSException (JSContext* ctx, const char* context) {
-    JSValue exc = JS_GetException (ctx);
-    if (!JS_IsNull (exc) && !JS_IsUndefined (exc)) {
-	const char* str = JS_ToCString (ctx, exc);
-	if (str) {
-	    sLog.error ("ScriptEngine [", context, "]: ", str);
-	    JS_FreeCString (ctx, str);
-	}
+void ScriptEngine::logScriptMessage (const std::string& message, bool error) {
+    // bounded, so a script printing a changing value every frame can't grow it forever either
+    static constexpr size_t maxMessages = 256;
+
+    if (this->m_loggedMessages.size () > maxMessages || !this->m_loggedMessages.insert (message).second) {
+	return;
     }
-    JS_FreeValue (ctx, exc);
+
+    if (this->m_loggedMessages.size () > maxMessages) {
+	sLog.out ("ScriptEngine: too many script messages, further ones are not shown");
+    } else if (error) {
+	sLog.error (message);
+    } else {
+	sLog.out (message);
+    }
+}
+
+void ScriptEngine::logException (const char* context) {
+    const JSValue exception = JS_GetException (this->m_context);
+    const char* text = JS_ToCString (this->m_context, exception);
+    ScopeGuard guard ([this, exception, text] {
+	JS_FreeCString (this->m_context, text);
+	JS_FreeValue (this->m_context, exception);
+    });
+
+    if (text == nullptr) {
+	// an exception whose text can't be read leaves one of its own behind
+	JS_FreeValue (this->m_context, JS_GetException (this->m_context));
+	return;
+    }
+
+    this->logScriptMessage (std::string ("ScriptEngine [") + context + "]: " + text, true);
 }
 
 void ScriptEngine::installBuiltins () {
@@ -311,17 +360,18 @@ void ScriptEngine::installBuiltins () {
 	JS_EVAL_TYPE_GLOBAL
     );
     if (JS_IsException (result)) {
-	logJSException (this->m_context, "installBuiltins");
+	this->logException ("installBuiltins");
     }
     JS_FreeValue (this->m_context, result);
 
     // text layer scripts run as plain scripts and can't `import`; expose the built-in modules for them
     static constexpr const char* bridge = "import * as WEMath from 'WEMath';\n"
 					  "import * as WEColor from 'WEColor';\n"
-					  "globalThis.__weModules = { WEMath: WEMath, WEColor: WEColor };\n";
+					  "import * as WEVector from 'WEVector';\n"
+					  "globalThis.__weModules = { WEMath, WEColor, WEVector };\n";
     JSValue bridged = JS_Eval (this->m_context, bridge, strlen (bridge), "<we-modules>", JS_EVAL_TYPE_MODULE);
     if (JS_IsException (bridged)) {
-	logJSException (this->m_context, "installBuiltins (modules)");
+	this->logException ("installBuiltins (modules)");
     }
     JS_FreeValue (this->m_context, bridged);
     this->m_builtinsInstalled = true;
@@ -494,7 +544,7 @@ ScriptLayerHandle ScriptEngine::createLayerScript (
     JS_FreeValue (ctx, globalObj);
 
     if (JS_IsException (result)) {
-	logJSException (ctx, "createLayerScript");
+	this->logException ("createLayerScript");
 	JS_FreeValue (ctx, result);
 	return kInvalidLayerHandle;
     }
@@ -532,7 +582,7 @@ void ScriptEngine::tickLayer (ScriptLayerHandle handle, double time, double delt
 	if (JS_IsFunction (ctx, fn)) {
 	    JSValue ret = JS_Call (ctx, fn, layerObj, 0, nullptr);
 	    if (JS_IsException (ret)) {
-		logJSException (ctx, tag);
+		this->logException (tag);
 	    }
 	    JS_FreeValue (ctx, ret);
 	}
@@ -594,7 +644,7 @@ void ScriptEngine::destroyLayer (ScriptLayerHandle handle) {
 	if (JS_IsFunction (ctx, fn)) {
 	    JSValue ret = JS_Call (ctx, fn, layerObj, 0, nullptr);
 	    if (JS_IsException (ret)) {
-		logJSException (ctx, "layer.destroy");
+		this->logException ("layer.destroy");
 	    }
 	    JS_FreeValue (ctx, ret);
 	}
@@ -608,7 +658,7 @@ void ScriptEngine::destroyLayer (ScriptLayerHandle handle) {
     const std::string delScript = "delete globalThis.__textLayers[" + std::to_string (handle) + "];";
     JSValue delResult = JS_Eval (ctx, delScript.c_str (), delScript.size (), "<layer-destroy>", JS_EVAL_TYPE_GLOBAL);
     if (JS_IsException (delResult)) {
-	logJSException (ctx, "layer.destroy.delete");
+	this->logException ("layer.destroy.delete");
     }
     JS_FreeValue (ctx, delResult);
 
@@ -616,6 +666,11 @@ void ScriptEngine::destroyLayer (ScriptLayerHandle handle) {
 }
 
 JSValue ScriptEngine::call (JSValue module, int argc, JSValue argv[], const char* name) {
+    // a module that failed to load has no exports to look into
+    if (!JS_IsObject (module)) {
+	return JS_UNDEFINED;
+    }
+
     // check if there's an update method and run it
     JSValue function = JS_GetPropertyStr (this->m_context, module, name);
     ScopeGuard guard ([&] () { JS_FreeValue (this->m_context, function); });
@@ -640,12 +695,46 @@ void ScriptEngine::runModuleFunction (LoadedModule& module, const char* name) {
 	JS_FreeValue (this->m_context, args[0]);
     });
 
+    if (JS_IsException (result)) {
+	this->logException ((module.name + "." + name).c_str ());
+	return;
+    }
+
     // no return value (or no such function) keeps the value as it is
-    if (JS_IsException (result) || JS_IsUndefined (result)) {
+    if (JS_IsUndefined (result)) {
 	return;
     }
 
     jsToDynamicValue (this->m_context, result, module.value);
+}
+
+JSValue ScriptEngine::evalModule (const std::string& source, const std::string& name) {
+    // evaluating a module yields a promise; its exports (update, init, ...) live in its namespace
+    const JSValue compiled = JS_Eval (
+	this->m_context, source.c_str (), source.size (), name.c_str (), JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY
+    );
+
+    if (JS_IsException (compiled)) {
+	this->logException (name.c_str ());
+	return JS_UNDEFINED;
+    }
+
+    auto* definition = static_cast<JSModuleDef*> (JS_VALUE_GET_PTR (compiled));
+    const JSValue evaluated = JS_EvalFunction (this->m_context, compiled);
+    ScopeGuard guard ([this, evaluated] { JS_FreeValue (this->m_context, evaluated); });
+
+    if (JS_IsException (evaluated)) {
+	this->logException (name.c_str ());
+	return JS_UNDEFINED;
+    }
+
+    if (JS_PromiseState (this->m_context, evaluated) == JS_PROMISE_REJECTED) {
+	JS_Throw (this->m_context, JS_PromiseResult (this->m_context, evaluated));
+	this->logException (name.c_str ());
+	return JS_UNDEFINED;
+    }
+
+    return JS_GetModuleNamespace (this->m_context, definition);
 }
 
 void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentValue, ScriptableObject& object) {
@@ -663,13 +752,16 @@ void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentVal
 
     auto& module
 	= this->m_scriptModules
-	      .emplace (key, LoadedModule { .value = currentValue, .module = JS_UNDEFINED, .layer = layer->second })
+	      .emplace (
+		  key,
+		  LoadedModule { .name = key, .value = currentValue, .module = JS_UNDEFINED, .layer = layer->second }
+	      )
 	      .first->second;
 
     // the module's top level already runs as this layer's script: createScriptProperties ().finish () reads the
     // running module's stored values
     this->enterModule (module);
-    module.module = JS_Eval (this->m_context, source->c_str (), source->size (), key.c_str (), JS_EVAL_TYPE_MODULE);
+    module.module = this->evalModule (*source, key);
 
     // Wallpaper Engine calls init once before the first update
     this->runModuleFunction (module, "init");
@@ -690,16 +782,11 @@ void ScriptEngine::tick () {
 void ScriptEngine::notifyMediaUpdate (const Media::MediaSource::MediaInfo& media) {
     JSContext* ctx = this->m_context;
 
-    DynamicValue primaryColorValue (glm::vec3 (0.12f, 0.12f, 0.12f));
-    DynamicValue secondaryColorValue (glm::vec3 (0.0f, 0.0f, 0.0f));
-    DynamicValue tertiaryColorValue (glm::vec3 (0.25f, 0.25f, 0.25f));
-    DynamicValue highContrastColorValue (glm::vec3 (1.0f, 1.0f, 1.0f));
-
     // TODO: PROCESS THESE COLORS INSTEAD OF HARDCODING THEM
-    JSValue primaryColor = this->m_adapters.vec3->instantiate (primaryColorValue, true);
-    JSValue secondaryColor = this->m_adapters.vec3->instantiate (secondaryColorValue, true);
-    JSValue tertiaryColor = this->m_adapters.vec3->instantiate (tertiaryColorValue, true);
-    JSValue highContrastColor = this->m_adapters.vec3->instantiate (highContrastColorValue, true);
+    JSValue primaryColor = this->newVector ({ 0.12f, 0.12f, 0.12f });
+    JSValue secondaryColor = this->newVector ({ 0.0f, 0.0f, 0.0f });
+    JSValue tertiaryColor = this->newVector ({ 0.25f, 0.25f, 0.25f });
+    JSValue highContrastColor = this->newVector ({ 1.0f, 1.0f, 1.0f });
 
     JSValue propertiesEvent = JS_NewObject (ctx);
 

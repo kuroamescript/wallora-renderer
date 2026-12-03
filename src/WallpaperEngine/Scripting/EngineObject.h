@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <map>
+#include <vector>
 
 namespace WallpaperEngine::Render::Wallpapers {
 class CScene;
@@ -22,6 +23,8 @@ public:
     uint32_t reserveNextIntervalId (JSValue function, uint64_t duration);
     void clearTimeout (uint32_t id);
     void clearInterval (uint32_t id);
+    /** The audio spectrum arrays a script reads every frame (engine.registerAudioBuffers) */
+    JSValue registerAudioBuffers (int resolution);
 
     void tick ();
 
@@ -36,6 +39,13 @@ protected:
     uint32_t m_nextIntervalId = 0;
     std::map<uint32_t, Timeout> m_intervals;
     std::map<uint32_t, Timeout> m_timeouts;
+    struct AudioBuffers {
+	int resolution;
+	JSValue value;
+    };
+    std::vector<AudioBuffers> m_audioBuffers;
+
+    void updateAudioBuffers ();
     Render::Wallpapers::CScene& m_scene;
     ScriptEngine& m_engine;
 
