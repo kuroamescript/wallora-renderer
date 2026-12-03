@@ -51,6 +51,11 @@
 >   scale and hide them, and a group's own property scripts run.
 > - `thisLayer.getVideoTexture ()` controls a layer's video: `play`, `pause`, `stop`, `isPlaying`,
 >   `getCurrentTime`, `setCurrentTime`, `duration` and `rate` (intro clips, videos started by a click).
+> - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
+>   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
+>   again.
+> - Audio fixes: mono files no longer overflow the resampling buffer, streams no longer share one decoder
+>   position, the last packet of a sound is played, and the audio thread never waits for a file to be read.
 > - Native script functions no longer take `this` on trust: calling one with another object as `this` corrupted
 >   memory.
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.

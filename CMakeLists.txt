@@ -557,6 +557,7 @@ if(BUILD_TESTING)
 
         ${COMMON_SOURCES}
 
+        src/WallpaperEngine/Testing/Cases/AudioStream.cpp
         src/WallpaperEngine/Testing/Cases/Example.cpp
         src/WallpaperEngine/Testing/Cases/KeyframeAnimation.cpp
         src/WallpaperEngine/Testing/Render/TestingOpenGLDriver.cpp

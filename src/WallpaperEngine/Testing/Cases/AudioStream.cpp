@@ -1,0 +1,110 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <thread>
+
+#include "WallpaperEngine/Application/ApplicationContext.h"
+#include "WallpaperEngine/Audio/AudioContext.h"
+#include "WallpaperEngine/Audio/AudioStream.h"
+#include "WallpaperEngine/Audio/Drivers/AudioDriver.h"
+#include "WallpaperEngine/Audio/Drivers/Detectors/AudioPlayingDetector.h"
+#include "WallpaperEngine/Audio/Drivers/Recorders/PlaybackRecorder.h"
+#include "WallpaperEngine/Render/Drivers/Detectors/FullScreenDetector.h"
+
+using namespace WallpaperEngine;
+using Application::ApplicationContext;
+using Audio::AudioContext;
+using Audio::AudioStream;
+using Audio::Drivers::AudioDriver;
+using Audio::Drivers::Detectors::AudioPlayingDetector;
+using Audio::Drivers::Recorders::PlaybackRecorder;
+using Render::Drivers::Detectors::FullScreenDetector;
+
+namespace {
+const char* streamArgv[] = { "linux-wallpaperengine" };
+
+/** Asks for the format SDL usually opens; the test does the audio thread's decoding itself */
+class SilentDriver final : public AudioDriver {
+public:
+    using AudioDriver::AudioDriver;
+
+    int addStream (AudioStream* stream) override { return 0; }
+    void removeStream (int streamId) override { }
+    [[nodiscard]] AVSampleFormat getFormat () const override { return AV_SAMPLE_FMT_FLT; }
+    [[nodiscard]] int getSampleRate () const override { return 48000; }
+    [[nodiscard]] int getChannels () const override { return 2; }
+};
+
+/** A tenth of a second of 16 bit mono PCM as a WAV file */
+std::string wav () {
+    const std::string samples (4800 * 2, '\x10');
+    std::ostringstream out;
+    const auto write
+	= [&out] (const uint32_t value, const int bytes) { out.write (reinterpret_cast<const char*> (&value), bytes); };
+
+    out << "RIFF";
+    write (36 + samples.size (), 4);
+    out << "WAVEfmt ";
+    write (16, 4);
+    write (1, 2); // PCM
+    write (1, 2); // mono
+    write (48000, 4);
+    write (48000 * 2, 4);
+    write (2, 2);
+    write (16, 2);
+    out << "data";
+    write (samples.size (), 4);
+    out << samples;
+
+    return out.str ();
+}
+
+/** Decodes like the audio thread while the stream plays; @return the bytes it decoded */
+size_t playToEnd (AudioStream& stream) {
+    static uint8_t buffer[192000];
+    size_t decoded = 0;
+    const auto deadline = std::chrono::steady_clock::now () + std::chrono::seconds (5);
+
+    while (stream.isPlaying () && std::chrono::steady_clock::now () < deadline) {
+	if (const int size = stream.decodeFrame (buffer, sizeof (buffer)); size > 0) {
+	    decoded += size;
+	} else {
+	    std::this_thread::sleep_for (std::chrono::milliseconds (1));
+	}
+    }
+
+    return decoded;
+}
+} // namespace
+
+TEST_CASE ("Sounds end, start over on play and stay silent on stop") {
+    ApplicationContext context (1, const_cast<char**> (streamArgv));
+    // set by loadSettingsFromArgv, which needs a wallpaper; the read thread stops without it
+    context.state.general.keepRunning = true;
+    FullScreenDetector fullscreen (context);
+    AudioPlayingDetector detector (context, fullscreen);
+    PlaybackRecorder recorder;
+    SilentDriver driver (context, detector, recorder);
+    AudioContext audio (driver);
+    AudioStream stream (audio, std::make_shared<std::istringstream> (wav ()));
+
+    REQUIRE (stream.isPlaying ());
+
+    const size_t once = playToEnd (stream);
+
+    CHECK (once > 0);
+    CHECK_FALSE (stream.isPlaying ());
+
+    // the whole sound again, not what was left of it
+    stream.setPlaying (true);
+    CHECK (stream.isPlaying ());
+    CHECK (playToEnd (stream) == once);
+
+    stream.setPlaying (true);
+    stream.setPlaying (false);
+    CHECK_FALSE (stream.isPlaying ());
+}

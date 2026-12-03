@@ -29,6 +29,12 @@ void audio_callback (void* userdata, uint8_t* streamData, int length) {
 	    continue;
 	}
 
+	// silenced: what was decoded before is dropped, so playing it again starts with the new audio
+	if (!buffer->stream->isPlaying ()) {
+	    buffer->audio_buf_index = buffer->audio_buf_size;
+	    continue;
+	}
+
 	// check if queue is empty and signal the read thread
 	if (buffer->stream->isQueueEmpty ()) {
 	    SDL_CondSignal (buffer->stream->getWaitCondition ());
@@ -39,6 +45,11 @@ void audio_callback (void* userdata, uint8_t* streamData, int length) {
 	    if (buffer->audio_buf_index >= buffer->audio_buf_size) {
 		// get more data to fill the buffer
 		int audio_size = buffer->stream->decodeFrame (buffer->audio_buf, sizeof (buffer->audio_buf));
+
+		// nothing decoded yet: the stream is starting over or its queue ran dry
+		if (audio_size == 0) {
+		    break;
+		}
 
 		if (audio_size < 0) {
 		    // fallback for errors, silence

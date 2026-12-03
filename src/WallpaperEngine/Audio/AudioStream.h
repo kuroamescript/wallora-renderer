@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <string>
 
 extern "C" {
@@ -46,13 +47,11 @@ public:
     void queuePacket (AVPacket* pkt);
 
     /**
-     * Gets the next packet in the queue
+     * Moves the next queued packet into the decode packet
      *
-     * WARNING: BLOCKS UNTIL SOME DATA IS READ FROM IT
-     *
-     * @return
+     * @return If there was one; the audio thread must not wait for the read thread
      */
-    void dequeuePacket ();
+    bool dequeuePacket ();
 
     /**
      * @return The audio context in use for this audio stream
@@ -87,6 +86,15 @@ public:
      * Stops decoding and playback of the stream
      */
     void stop ();
+    /**
+     * Plays or silences the stream (a sound layer's play () and stop ()); playing a stream that is not playing starts
+     * it over from the beginning
+     */
+    void setPlaying (bool playing);
+    /**
+     * @return If the stream is to be heard: not silenced and, unless it repeats, not played to its end
+     */
+    [[nodiscard]] bool isPlaying () const;
     /**
      * @return The file data buffer
      */
@@ -153,6 +161,20 @@ private:
      */
     bool doQueue (AVPacket* pkt);
     /**
+     * Takes the oldest packet off the queue; the queue's mutex must be held
+     *
+     * @return If there was one
+     */
+    bool popPacket (AVPacket*& packet);
+    /**
+     * The read thread: keeps the queue filled, loops the file and starts it over when setPlaying asks to
+     */
+    void readPackets ();
+    /**
+     * Read thread only: reads from the beginning again, the audio thread resets the decoder before its next packet
+     */
+    void seekToStart ();
+    /**
      * Initializes queues and ffmpeg resampling
      */
     void initialize ();
@@ -171,6 +193,14 @@ private:
     AVFormatContext* m_formatContext = nullptr;
     /** The stream index for the audio being played */
     int m_audioStream = NO_AUDIO_STREAM;
+    /** Silenced by setPlaying (false) */
+    std::atomic<bool> m_playing = true;
+    /** Set by setPlaying, cleared by the read thread once the old queue is gone and the file starts over */
+    std::atomic<bool> m_restart = false;
+    /** The read thread reached the end of a file that does not repeat */
+    std::atomic<bool> m_ended = false;
+    /** The read thread sought: the audio thread resets the decoder before it decodes the next packet */
+    std::atomic<bool> m_flushDecoder = false;
     /** File data pointer */
     ReadStreamSharedPtr m_buffer = nullptr;
 
@@ -197,7 +227,6 @@ private:
 	int64_t duration = 0;
 	SDL_mutex* mutex = nullptr;
 	SDL_cond* wait = nullptr;
-	SDL_cond* cond = nullptr;
     }* m_queue {};
 
     SDL_Thread* m_audioThread = nullptr;

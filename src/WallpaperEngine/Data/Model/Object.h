@@ -140,6 +140,8 @@ struct SoundData {
     /** Playback mode, loop, */
     // TODO: WRITE AN ENUM FOR THIS
     std::optional<std::string> playbackmode;
+    /** Waits for a script to play it */
+    bool startsilent;
     std::vector<std::string> sounds;
 };
 

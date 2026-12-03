@@ -2,11 +2,15 @@
 
 #include "CSound.h"
 
+#include <algorithm>
+#include <ranges>
+
 #include "WallpaperEngine/FileSystem/Container.h"
 
 using namespace WallpaperEngine::Render::Objects;
 
-CSound::CSound (Wallpapers::CScene& scene, const Sound& sound) : CObject (scene, sound), m_sound (sound) {
+CSound::CSound (Wallpapers::CScene& scene, const Sound& sound) :
+    CObject (scene, sound), ScriptableObject (scene, sound), m_sound (sound) {
     if (this->getContext ().getApp ().getContext ().settings.audio.enabled) {
 	this->load ();
     }
@@ -28,6 +32,7 @@ void CSound::load () {
 	    = new Audio::AudioStream (this->getScene ().getAudioContext (), this->getAssetLocator ().read (cur));
 
 	stream->setRepeat (this->m_sound.playbackmode.has_value () && this->m_sound.playbackmode == "loop");
+	stream->setPlaying (!this->m_sound.startsilent);
 
 	// add the stream to the context so it can be played
 	this->m_audioStreams.insert_or_assign (this->getScene ().getAudioContext ().addStream (stream), stream);
@@ -35,3 +40,13 @@ void CSound::load () {
 }
 
 void CSound::render () { }
+
+void CSound::setPlaying (const bool playing) {
+    for (auto* stream : this->m_audioStreams | std::views::values) {
+	stream->setPlaying (playing);
+    }
+}
+
+bool CSound::isPlaying () const {
+    return std::ranges::any_of (this->m_audioStreams | std::views::values, &Audio::AudioStream::isPlaying);
+}

@@ -4,6 +4,7 @@
 
 #include "WallpaperEngine/Data/Utils/ScopeGuard.h"
 #include "WallpaperEngine/Render/Objects/CImage.h"
+#include "WallpaperEngine/Render/Objects/CSound.h"
 #include "WallpaperEngine/Scripting/ScriptEngine.h"
 #include "WallpaperEngine/Scripting/ScriptableObject.h"
 #include "WallpaperEngine/Scripting/VideoTexture.h"
@@ -136,10 +137,43 @@ JSValue scriptableobject_get_video_texture (JSContext* ctx, JSValueConst this_va
     return WallpaperEngine::Scripting::newVideoTexture (ctx, std::move (texture));
 }
 
+/** thisLayer.play () (magic 1) and .stop () (magic 0): starts or stops a sound layer, other layers have no sound */
+JSValue scriptableobject_set_playing (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv, int magic) {
+    auto* object = WallpaperEngine::Scripting::engineOf (ctx).getAdapters ().object->toObject (this_val);
+
+    if (object == nullptr) {
+	return JS_ThrowTypeError (ctx, "not a layer");
+    }
+
+    if (object->is<WallpaperEngine::Render::Objects::CSound> ()) {
+	object->as<WallpaperEngine::Render::Objects::CSound> ()->setPlaying (magic != 0);
+    }
+
+    return JS_UNDEFINED;
+}
+
+/** thisLayer.isPlaying (): if a sound layer is playing, false for other layers */
+JSValue scriptableobject_is_playing (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    const auto* object = WallpaperEngine::Scripting::engineOf (ctx).getAdapters ().object->toObject (this_val);
+
+    if (object == nullptr) {
+	return JS_ThrowTypeError (ctx, "not a layer");
+    }
+
+    return JS_NewBool (
+	ctx,
+	object->is<WallpaperEngine::Render::Objects::CSound> ()
+	    && object->as<WallpaperEngine::Render::Objects::CSound> ()->isPlaying ()
+    );
+}
+
 // static: QuickJS keeps pointers to these entries and creates each function on its first use
 const JSCFunctionListEntry layerMethods[] = {
     JS_CFUNC_DEF ("getParent", 0, scriptableobject_get_parent),
     JS_CFUNC_DEF ("getVideoTexture", 0, scriptableobject_get_video_texture),
+    JS_CFUNC_MAGIC_DEF ("play", 0, scriptableobject_set_playing, 1),
+    JS_CFUNC_MAGIC_DEF ("stop", 0, scriptableobject_set_playing, 0),
+    JS_CFUNC_DEF ("isPlaying", 0, scriptableobject_is_playing),
 };
 
 ScriptableObjectAdapter::ScriptableObjectAdapter (ScriptEngine& engine, std::string name) :
