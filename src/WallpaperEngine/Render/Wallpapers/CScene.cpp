@@ -307,6 +307,64 @@ void CScene::addObjectToRenderOrder (const Object& object) {
     }
 }
 
+CObject* CScene::createLayer (JSON configuration) {
+    // an id no object of the scene uses, so getLayer (id) finds the new one
+    int id = this->m_objects.empty () ? 0 : this->m_objects.rbegin ()->first;
+
+    for (const auto& object : this->getScene ().objects) {
+	id = std::max (id, object->id);
+    }
+
+    // a script creating layers every frame would otherwise exhaust memory
+    static constexpr size_t maxCreatedLayers = 1024;
+
+    if (this->m_createdObjects.size () >= maxCreatedLayers) {
+	throw std::runtime_error ("too many layers created");
+    }
+
+    configuration["id"] = id + 1;
+
+    if (!configuration.contains ("name")) {
+	configuration["name"] = "";
+    }
+
+    ObjectUniquePtr data = ObjectParser::parse (configuration, this->getScene ().project);
+    CObject* object = this->dispatchObjectType (*data);
+
+    if (object == nullptr) {
+	return nullptr;
+    }
+
+    this->m_createdObjects.push_back (std::move (data));
+    this->m_objects.emplace (object->getId (), object);
+    // the bloom pass, if any, draws last
+    this->m_objectsByRenderOrder.insert (std::ranges::find (this->m_objectsByRenderOrder, this->m_bloomObject), object);
+    return object;
+}
+
+int CScene::getLayerIndex (const CObject& object) const {
+    const auto it = std::ranges::find (this->m_objectsByRenderOrder, &object);
+
+    return it == this->m_objectsByRenderOrder.end ()
+	? -1
+	: static_cast<int> (std::distance (this->m_objectsByRenderOrder.begin (), it));
+}
+
+void CScene::sortLayer (const CObject& object, int index) {
+    auto& order = this->m_objectsByRenderOrder;
+    const auto current = std::ranges::find (order, &object);
+
+    if (current == order.end () || &object == this->m_bloomObject) {
+	return;
+    }
+
+    CObject* moved = *current;
+    order.erase (current);
+
+    const auto limit = std::distance (order.begin (), std::ranges::find (order, this->m_bloomObject));
+    order.insert (order.begin () + std::clamp<std::ptrdiff_t> (index, 0, limit), moved);
+}
+
 ScriptEngine& CScene::getScriptEngine () const { return *this->m_scriptEngine; }
 Camera& CScene::getCamera () const { return *this->m_camera; }
 

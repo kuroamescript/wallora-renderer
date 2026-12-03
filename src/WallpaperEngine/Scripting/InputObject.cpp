@@ -7,37 +7,32 @@
 using namespace WallpaperEngine::Scripting;
 
 JSValue get_cursor_world_position (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    JSClassID classId;
-    auto* input = static_cast<InputObject*> (JS_GetAnyOpaque (this_val, &classId));
-    const auto& scene = input->getScene ();
+    const auto& scene = engineOf (ctx).getScene ();
     // the cursor in scene units: the normalized position grows upwards like the scene's y axis
     const auto* position = scene.getMousePositionNormalized ();
 
-    return scene.getScriptEngine ().newVector (
-	{ position->x * static_cast<float> (scene.getWidth ()), position->y * static_cast<float> (scene.getHeight ()), 0.0f }
+    return engineOf (ctx).newVector (
+	{ position->x * static_cast<float> (scene.getWidth ()), position->y * static_cast<float> (scene.getHeight ()),
+	  0.0f }
     );
 }
 
 JSValue get_cursor_screen_position (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    JSClassID classId;
-    auto* input = static_cast<InputObject*> (JS_GetAnyOpaque (this_val, &classId));
-    auto position = input->getScene ().getMousePositionNormalized ();
+    const auto* position = engineOf (ctx).getScene ().getMousePositionNormalized ();
 
-    return input->getScene ().getScriptEngine ().newVector ({ position->x, position->y });
+    return engineOf (ctx).newVector ({ position->x, position->y });
 }
 
 JSValue get_cursor_left_down (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    JSClassID classId;
-    auto* input = static_cast<InputObject*> (JS_GetAnyOpaque (this_val, &classId));
-
     return JS_NewBool (
 	ctx,
-	input->getScene ().getContext ().getInputContext ().getMouseInput ().leftClick ()
+	engineOf (ctx).getScene ().getContext ().getInputContext ().getMouseInput ().leftClick ()
 	    == WallpaperEngine::Input::MouseClickStatus::Clicked
     );
 }
 
-JSValue input_set_value (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) { return JS_EXCEPTION; }
+// the input is read-only: writes are ignored instead of failing the script
+JSValue input_set_value (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) { return JS_UNDEFINED; }
 
 InputObject::InputObject (ScriptEngine& engine, Render::Wallpapers::CScene& scene) :
     m_scene (scene), m_engine (engine), m_classId (0) {

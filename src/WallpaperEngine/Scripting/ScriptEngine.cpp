@@ -687,7 +687,27 @@ void ScriptEngine::enterModule (LoadedModule& module) {
     JS_SetPropertyStr (this->m_context, this->m_globalThis, "thisLayer", JS_DupValue (this->m_context, module.layer));
 }
 
-void ScriptEngine::runModuleFunction (LoadedModule& module, const char* name) {
+void ScriptEngine::runInit (LoadedModule& module) {
+    // a failing init (mostly on a part of the API missing here) leaves the layer as it was: half set up, a script
+    // may have hidden its layer for good
+    std::vector<std::pair<DynamicValue*, DynamicValue>> before;
+
+    if (const auto* layer = this->m_adapters.object->toObject (module.layer); layer != nullptr) {
+	before.reserve (layer->getProperties ().size ());
+
+	for (const auto& entry : layer->getProperties () | std::views::values) {
+	    before.emplace_back (&entry.value, entry.value);
+	}
+    }
+
+    if (!this->runModuleFunction (module, "init")) {
+	for (auto& [property, value] : before) {
+	    property->update (value, DynamicValue::UpdateSource::Script);
+	}
+    }
+}
+
+bool ScriptEngine::runModuleFunction (LoadedModule& module, const char* name) {
     JSValue args[] = { this->dynamicToJs (module.value) };
     JSValue result = this->call (module.module, 1, args, name);
     ScopeGuard guard ([this, args, result] () {
@@ -697,15 +717,15 @@ void ScriptEngine::runModuleFunction (LoadedModule& module, const char* name) {
 
     if (JS_IsException (result)) {
 	this->logException ((module.name + "." + name).c_str ());
-	return;
+	return false;
     }
 
     // no return value (or no such function) keeps the value as it is
-    if (JS_IsUndefined (result)) {
-	return;
+    if (!JS_IsUndefined (result)) {
+	jsToDynamicValue (this->m_context, result, module.value);
     }
 
-    jsToDynamicValue (this->m_context, result, module.value);
+    return true;
 }
 
 JSValue ScriptEngine::evalModule (const std::string& source, const std::string& name) {
@@ -744,17 +764,12 @@ void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentVal
 	return;
     }
 
-    auto layer = this->m_layerObjects.find (&object);
-
-    if (layer == this->m_layerObjects.end ()) {
-	layer = this->m_layerObjects.emplace (&object, this->m_adapters.object->instantiate (object)).first;
-    }
-
     auto& module
 	= this->m_scriptModules
 	      .emplace (
 		  key,
-		  LoadedModule { .name = key, .value = currentValue, .module = JS_UNDEFINED, .layer = layer->second }
+		  LoadedModule {
+		      .name = key, .value = currentValue, .module = JS_UNDEFINED, .layer = this->getLayer (object) }
 	      )
 	      .first->second;
 
@@ -762,19 +777,33 @@ void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentVal
     // running module's stored values
     this->enterModule (module);
     module.module = this->evalModule (*source, key);
+}
 
-    // Wallpaper Engine calls init once before the first update
-    this->runModuleFunction (module, "init");
-    this->runModuleFunction (module, "update");
+JSValue ScriptEngine::getLayer (ScriptableObject& object) {
+    auto layer = this->m_layerObjects.find (&object);
+
+    if (layer == this->m_layerObjects.end ()) {
+	layer = this->m_layerObjects.emplace (&object, this->m_adapters.object->instantiate (object)).first;
+    }
+
+    return layer->second;
 }
 
 void ScriptEngine::tick () {
     // run intervals
     this->m_engineObject->tick ();
 
-    // run all update methods, each as its own layer's script
+    // run all update methods, each as its own layer's script. A layer a script creates may add modules on the way,
+    // which a map takes without disturbing the loop
     for (auto& module : this->m_scriptModules | std::views::values) {
 	this->enterModule (module);
+
+	// Wallpaper Engine calls init once the whole scene is loaded, so it can find and sort every layer
+	if (!module.initialized) {
+	    module.initialized = true;
+	    this->runInit (module);
+	}
+
 	this->runModuleFunction (module, "update");
     }
 }

@@ -42,6 +42,13 @@
 >   (hue 0..1) and the missing `WEVector` are small script modules, and `engine` offers `canvasSize` and
 >   `registerAudioBuffers`. Timers no longer free callbacks that are still in use.
 > - A script error is logged once instead of every frame, and `console` can be replaced as in browsers.
+> - `thisLayer.origin`, `.scale`, `.visible` and the other layer properties can be read and written (the object's
+>   property handlers were never registered), while fields a script adds stay on the object.
+> - `thisScene.createLayer`, `sortLayer` and `getLayerIndex` exist: audio visualizers build their bars, and assets of
+>   scripts published as their own Workshop item are found under `workshop/<id>/`. `init ()` runs once the whole
+>   scene is loaded; if it fails, what it changed on its layer is undone, so a half set up script can't hide it.
+> - Native script functions no longer take `this` on trust: calling one with another object as `this` corrupted
+>   memory.
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.
 > - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
 >   problems affect how many of them.

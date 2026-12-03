@@ -6,182 +6,279 @@
 #include "WallpaperEngine/Data/Utils/ScopeGuard.h"
 #include "WallpaperEngine/Render/Wallpapers/CScene.h"
 
+#include <algorithm>
+#include <cctype>
+#include <cstring>
+#include <optional>
+#include <string>
+#include <vector>
+
 using namespace WallpaperEngine::Scripting;
 
-SceneObject* get_opaque (JSValueConst this_val) {
-    JSClassID classId;
-    return static_cast<SceneObject*> (JS_GetAnyOpaque (this_val, &classId));
-}
-
 JSValue get_bloom (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewBool (ctx, container->getScene ().getScene ().camera.bloom.enabled->value->getBool ());
+    return JS_NewBool (ctx, engine.getScene ().getScene ().camera.bloom.enabled->value->getBool ());
 }
 
 JSValue get_bloomstrength (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewInt32 (ctx, container->getScene ().getScene ().camera.bloom.strength->value->getInt ());
+    return JS_NewInt32 (ctx, engine.getScene ().getScene ().camera.bloom.strength->value->getInt ());
 }
 
 JSValue get_bloomthreshold (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewInt32 (ctx, container->getScene ().getScene ().camera.bloom.threshold->value->getInt ());
+    return JS_NewInt32 (ctx, engine.getScene ().getScene ().camera.bloom.threshold->value->getInt ());
 }
 
 JSValue get_clearenabled (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewBool (ctx, container->getScene ().getScene ().camera.bloom.enabled->value->getBool ());
+    return JS_NewBool (ctx, engine.getScene ().getScene ().camera.bloom.enabled->value->getBool ());
 }
 
 JSValue get_clearcolor (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return container->getEngine ().newVector (container->getScene ().getScene ().colors.clear->value->getVec3 ());
+    return engine.newVector (engine.getScene ().getScene ().colors.clear->value->getVec3 ());
 }
 
 JSValue get_ambientcolor (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return container->getEngine ().newVector (container->getScene ().getScene ().colors.ambient->value->getVec3 ());
+    return engine.newVector (engine.getScene ().getScene ().colors.ambient->value->getVec3 ());
 }
 
 JSValue get_skylightcolor (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return container->getEngine ().newVector (container->getScene ().getScene ().colors.ambient->value->getVec3 ());
+    return engine.newVector (engine.getScene ().getScene ().colors.ambient->value->getVec3 ());
 }
 
 JSValue get_fov (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewFloat64 (ctx, container->getScene ().getScene ().camera.projection.fov->value->getFloat ());
+    return JS_NewFloat64 (ctx, engine.getScene ().getScene ().camera.projection.fov->value->getFloat ());
 }
 
 JSValue get_nearz (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewFloat64 (ctx, container->getScene ().getScene ().camera.projection.nearz->value->getFloat ());
+    return JS_NewFloat64 (ctx, engine.getScene ().getScene ().camera.projection.nearz->value->getFloat ());
 }
 
 JSValue get_farz (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewFloat64 (ctx, container->getScene ().getScene ().camera.projection.farz->value->getFloat ());
+    return JS_NewFloat64 (ctx, engine.getScene ().getScene ().camera.projection.farz->value->getFloat ());
 }
 
 JSValue get_camerafade (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewBool (ctx, container->getScene ().getScene ().camera.fade->value->getBool ());
+    return JS_NewBool (ctx, engine.getScene ().getScene ().camera.fade->value->getBool ());
 }
 
 JSValue get_camerashake (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewBool (ctx, container->getScene ().getScene ().camera.shake.enabled->value->getBool ());
+    return JS_NewBool (ctx, engine.getScene ().getScene ().camera.shake.enabled->value->getBool ());
 }
 
 JSValue get_camerashakespeed (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewFloat64 (ctx, container->getScene ().getScene ().camera.shake.speed->value->getFloat ());
+    return JS_NewFloat64 (ctx, engine.getScene ().getScene ().camera.shake.speed->value->getFloat ());
 }
 
 JSValue get_camerashakeamplitude (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewFloat64 (ctx, container->getScene ().getScene ().camera.shake.amplitude->value->getFloat ());
+    return JS_NewFloat64 (ctx, engine.getScene ().getScene ().camera.shake.amplitude->value->getFloat ());
 }
 
 JSValue get_camerashakeroughness (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewFloat64 (ctx, container->getScene ().getScene ().camera.shake.roughness->value->getFloat ());
+    return JS_NewFloat64 (ctx, engine.getScene ().getScene ().camera.shake.roughness->value->getFloat ());
 }
 
 JSValue get_cameraparallax (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewBool (ctx, container->getScene ().getScene ().camera.parallax.enabled->value->getBool ());
+    return JS_NewBool (ctx, engine.getScene ().getScene ().camera.parallax.enabled->value->getBool ());
 }
 
 JSValue get_cameraparallaxamount (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewFloat64 (ctx, container->getScene ().getScene ().camera.parallax.amount->value->getFloat ());
+    return JS_NewFloat64 (ctx, engine.getScene ().getScene ().camera.parallax.amount->value->getFloat ());
 }
 
 JSValue get_cameraparallaxdelay (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewFloat64 (ctx, container->getScene ().getScene ().camera.parallax.delay->value->getFloat ());
+    return JS_NewFloat64 (ctx, engine.getScene ().getScene ().camera.parallax.delay->value->getFloat ());
 }
 
 JSValue get_cameraparallaxmouseinfluence (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
 
-    return JS_NewFloat64 (ctx, container->getScene ().getScene ().camera.parallax.mouseInfluence->value->getFloat ());
+    return JS_NewFloat64 (ctx, engine.getScene ().getScene ().camera.parallax.mouseInfluence->value->getFloat ());
 }
 
+/** thisScene.getLayer (id or name): the layer's script object, or undefined */
 JSValue get_layer (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    if (argc != 1) {
-	return JS_EXCEPTION;
+    if (argc < 1) {
+	return JS_UNDEFINED;
     }
 
-    auto* container = get_opaque (this_val);
+    auto& engine = engineOf (ctx);
+    const bool byId = JS_IsNumber (argv[0]);
+    int id = 0;
+    std::string name;
 
-    JSValue layer = argv[0];
+    if (byId) {
+	JS_ToInt32 (ctx, &id, argv[0]);
+    } else {
+	const char* text = JS_ToCString (ctx, argv[0]);
 
-    if (JS_IsNumber (layer)) {
-	int id = 0;
-
-	JS_ToInt32 (ctx, &id, layer);
-
-	auto* object = container->getScene ().getObject (id);
-
-	if (object == nullptr) {
-	    return JS_UNDEFINED;
+	if (text == nullptr) {
+	    return JS_EXCEPTION;
 	}
 
-	if (!object->is<ScriptableObject> ()) {
-	    return JS_UNDEFINED;
-	}
+	name = text;
+	JS_FreeCString (ctx, text);
+    }
 
-	// TODO: REMOVE THIS CONST_CAST?
-	return container->getEngine ().getAdapters ().object->instantiate (
-	    const_cast<ScriptableObject&> (*object->as<ScriptableObject> ())
-	);
-    } else if (JS_IsString (layer)) {
-	// find by name, this is harder
-	const char* result = JS_ToCString (ctx, layer);
+    for (auto* object : engine.getScene ().getObjectsByRenderOrder ()) {
+	const bool match = byId ? object->getId () == id : object->getObject ().name == name;
 
-	if (result == nullptr) {
-	    return JS_UNDEFINED;
-	}
-
-	ScopeGuard guard ([=] { JS_FreeCString (ctx, result); });
-
-	for (auto object : container->getScene ().getObjectsByRenderOrder ()) {
-	    if (object->getObject ().name != result) {
-		continue;
-	    }
-
-	    if (!object->is<ScriptableObject> ()) {
-		continue;
-	    }
-
-	    return container->getEngine ().getAdapters ().object->instantiate (*object->as<ScriptableObject> ());
+	if (match && object->is<ScriptableObject> ()) {
+	    return JS_DupValue (ctx, engine.getLayer (*object->as<ScriptableObject> ()));
 	}
     }
 
-    return JS_EXCEPTION;
+    return JS_UNDEFINED;
 }
 
-JSValue scene_set_value (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) { return JS_EXCEPTION; }
+namespace {
+/** The layer configuration a script passes to createLayer: an asset path or a scene.json style object */
+std::optional<WallpaperEngine::Data::JSON::JSON> toConfiguration (JSContext* ctx, JSValueConst value) {
+    const JSValue text = JS_IsString (value) ? JS_DupValue (ctx, value)
+	: JS_IsObject (value)                ? JS_JSONStringify (ctx, value, JS_UNDEFINED, JS_UNDEFINED)
+					     : JS_UNDEFINED;
+    const char* string = JS_IsString (text) ? JS_ToCString (ctx, text) : nullptr;
+    ScopeGuard guard ([ctx, text, string] {
+	JS_FreeCString (ctx, string);
+	JS_FreeValue (ctx, text);
+    });
+
+    if (string == nullptr) {
+	return std::nullopt;
+    }
+
+    if (JS_IsString (value)) {
+	return WallpaperEngine::Data::JSON::JSON { { "image", string } };
+    }
+
+    return WallpaperEngine::Data::JSON::JSON::parse (string, nullptr, false);
+}
+
+/**
+ * Where a Workshop script's own asset lies: the editor stores the assets of a script published as its own item
+ * under <folder>/workshop/<id>/, and the script names that id in its __workshopId export
+ */
+std::optional<std::string> workshopPath (ScriptEngine& engine, const std::string& path) {
+    const auto* module = engine.getRunningModule ();
+    const auto separator = path.find ('/');
+
+    if (module == nullptr || separator == std::string::npos) {
+	return std::nullopt;
+    }
+
+    JSContext* ctx = engine.getContext ();
+    const JSValue id = JS_GetPropertyStr (ctx, module->module, "__workshopId");
+    const char* text = JS_IsString (id) ? JS_ToCString (ctx, id) : nullptr;
+    ScopeGuard guard ([ctx, id, text] {
+	JS_FreeCString (ctx, text);
+	JS_FreeValue (ctx, id);
+    });
+
+    // only digits: the id becomes part of a path
+    if (text == nullptr || *text == '\0' || !std::all_of (text, text + strlen (text), ::isdigit)) {
+	return std::nullopt;
+    }
+
+    return path.substr (0, separator) + "/workshop/" + text + path.substr (separator);
+}
+
+} // namespace
+
+/** thisScene.createLayer (asset path or layer configuration): a new layer, drawn above the others */
+JSValue create_layer (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    auto& engine = engineOf (ctx);
+    auto configuration = argc > 0 ? toConfiguration (ctx, argv[0]) : std::nullopt;
+
+    if (!configuration.has_value () || !configuration->is_object ()) {
+	return JS_ThrowTypeError (ctx, "createLayer expects an asset path or a layer configuration");
+    }
+
+    // the script's own asset first, then the path as it is
+    std::vector<WallpaperEngine::Data::JSON::JSON> candidates;
+    const auto image = configuration->find ("image");
+
+    if (image != configuration->end () && image->is_string ()) {
+	if (const auto path = workshopPath (engine, image->get<std::string> ()); path.has_value ()) {
+	    candidates.push_back (*configuration);
+	    candidates.back ()["image"] = *path;
+	}
+    }
+
+    candidates.push_back (*configuration);
+    std::string error;
+
+    // exceptions must not unwind through the script engine's C frames
+    for (auto& candidate : candidates) {
+	try {
+	    if (auto* object = engine.getScene ().createLayer (std::move (candidate));
+		object != nullptr && object->is<ScriptableObject> ()) {
+		return JS_DupValue (ctx, engine.getLayer (*object->as<ScriptableObject> ()));
+	    }
+	} catch (const std::exception& e) {
+	    error = e.what ();
+	}
+    }
+
+    return JS_ThrowInternalError (ctx, "could not create a layer: %s", error.c_str ());
+}
+
+/** thisScene.getLayerIndex (layer): its place in the drawing order, or -1 */
+JSValue get_layer_index (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    auto& engine = engineOf (ctx);
+    const auto* object = argc > 0 ? engine.getAdapters ().object->toObject (argv[0]) : nullptr;
+
+    return JS_NewInt32 (ctx, object == nullptr ? -1 : engine.getScene ().getLayerIndex (*object));
+}
+
+/** thisScene.sortLayer (layer, index): moves the layer to that place in the drawing order */
+JSValue sort_layer (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    auto& engine = engineOf (ctx);
+    const auto* object = argc > 1 ? engine.getAdapters ().object->toObject (argv[0]) : nullptr;
+    int index = 0;
+
+    if (object == nullptr || JS_ToInt32 (ctx, &index, argv[1]) < 0) {
+	return JS_ThrowTypeError (ctx, "sortLayer expects a layer and an index");
+    }
+
+    engine.getScene ().sortLayer (*object, index);
+    return JS_UNDEFINED;
+}
+
+// the scene's settings are read-only here: writes are ignored instead of failing the script
+JSValue scene_set_value (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) { return JS_UNDEFINED; }
 
 SceneObject::SceneObject (ScriptEngine& engine, Render::Wallpapers::CScene& scene) :
     m_scene (scene), m_engine (engine), m_classId (0) {
@@ -294,10 +391,19 @@ SceneObject::SceneObject (ScriptEngine& engine, Render::Wallpapers::CScene& scen
 	JS_NewCFunction (this->m_engine.getContext (), get_cameraparallaxmouseinfluence, "get", 0),
 	JS_NewCFunction (this->m_engine.getContext (), scene_set_value, "set", 1), JS_PROP_ENUMERABLE
     );
-    JS_DefinePropertyValueStr (
-	this->m_engine.getContext (), this->m_instance, "getLayer",
-	JS_NewCFunction (this->m_engine.getContext (), get_layer, "getLayer", 1), JS_PROP_ENUMERABLE
-    );
+    const std::pair<const char*, JSCFunction*> functions[] = {
+	{ "getLayer", get_layer },
+	{ "createLayer", create_layer },
+	{ "getLayerIndex", get_layer_index },
+	{ "sortLayer", sort_layer },
+    };
+
+    for (const auto& [name, function] : functions) {
+	JS_DefinePropertyValueStr (
+	    this->m_engine.getContext (), this->m_instance, name,
+	    JS_NewCFunction (this->m_engine.getContext (), function, name, 2), JS_PROP_ENUMERABLE
+	);
+    }
     // TODO: ADD REST OF THE METHODS
 }
 

@@ -9,6 +9,8 @@ public:
 
     JSValue instantiate (ScriptableObject& object) override;
     JSValue instantiate (Data::Model::DynamicValue& value) override;
+    /** The layer behind one of this adapter's script objects, or nullptr for any other value */
+    ScriptableObject* toObject (JSValueConst value) const;
 
 private:
     JSClassExoticMethods m_exoticMethods;

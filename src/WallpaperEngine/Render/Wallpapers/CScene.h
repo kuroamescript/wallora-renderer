@@ -4,6 +4,7 @@
 
 #include "WallpaperEngine/Render/CWallpaper.h"
 
+#include "WallpaperEngine/Data/JSON.h"
 #include "WallpaperEngine/Scripting/ScriptEngine.h"
 #include <array>
 
@@ -47,6 +48,17 @@ public:
     [[nodiscard]] const std::vector<CObject*>& getObjectsByRenderOrder () const;
     [[nodiscard]] const CObject* getObject (int id) const;
 
+    /**
+     * A layer a script creates while the scene runs (thisScene.createLayer), drawn above the others
+     *
+     * @param configuration The layer as scene.json describes one; it gets its own id
+     */
+    CObject* createLayer (Data::JSON::JSON configuration);
+    /** Where an object is in the drawing order, or -1 */
+    [[nodiscard]] int getLayerIndex (const CObject& object) const;
+    /** Moves an object to another place in the drawing order; the bloom pass stays last */
+    void sortLayer (const CObject& object, int index);
+
     /** g_LightsPosition: the four slots of the scene's older ("point") lights */
     [[nodiscard]] const glm::vec3* getLightPositions () const;
     /** g_LightsColorPremultiplied: three slot colors, the fourth slot's color in their alpha */
@@ -69,6 +81,8 @@ private:
     ObjectUniquePtr m_bloomObjectData;
     CObject* m_bloomObject = nullptr;
     std::map<int, CObject*> m_objects = {};
+    /** The data of layers scripts created, which the scene's own data doesn't hold */
+    std::vector<ObjectUniquePtr> m_createdObjects = {};
     std::vector<CObject*> m_objectsByRenderOrder = {};
     std::vector<DynamicValue*> m_scriptedValues = {};
     /** Light objects in file order, which decides their slot */

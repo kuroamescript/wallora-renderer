@@ -63,23 +63,18 @@ JSValue scriptpropertiescreator_add (JSContext* ctx, JSValueConst this_val, int 
 }
 
 JSValue scriptpropertiescreator_finish (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    JSClassID classId = 0;
-    const auto container = static_cast<OpaqueScriptProperties*> (JS_GetAnyOpaque (this_val, &classId));
+    auto& object = engineOf (ctx).getScriptPropertiesObject ();
 
     // get all the properties and set the right values
-    const auto* module = container->object.getEngine ().getRunningModule ();
+    const auto* module = object.getEngine ().getRunningModule ();
 
     if (module == nullptr) {
 	return JS_UNDEFINED;
     }
 
     // create a new object based off the properties in the dynamic value and call it a day
-    JSValue result = JS_NewObjectClass (ctx, container->object.getPropertiesClassId ());
-    JS_SetOpaque (
-	result,
-	new OpaqueScriptPropertiesInstance { .object = container->object,
-					     .value = container->object.getEngine ().getRunningModule ()->value }
-    );
+    JSValue result = JS_NewObjectClass (ctx, object.getPropertiesClassId ());
+    JS_SetOpaque (result, new OpaqueScriptPropertiesInstance { .object = object, .value = module->value });
 
     return result;
 }

@@ -37,11 +37,18 @@ JSValue scriptableobject_property_get (JSContext* ctx, JSValueConst obj_val, JSA
 
     ScopeGuard guard ([=] { JS_FreeCString (ctx, name); });
 
-    try {
-	// find the property inside, otherwise return undefined
-	auto& property = container->object.getProperty (name);
+    // QuickJS asks here only for what the object doesn't hold itself; anything but the layer's own properties is
+    // found as on any other object, through the prototype
+    if (!container->object.getProperties ().contains (name)) {
+	const JSValue prototype = JS_GetPrototype (ctx, obj_val);
+	const JSValue result = JS_IsObject (prototype) ? JS_GetProperty (ctx, prototype, atom) : JS_UNDEFINED;
+	JS_FreeValue (ctx, prototype);
+	return result;
+    }
 
-	return container->adapter.getEngine ().dynamicToJs (property);
+    // exceptions must not unwind through the script engine's C frames
+    try {
+	return container->adapter.getEngine ().dynamicToJs (container->object.getProperty (name));
     } catch (const std::exception& e) {
 	return JS_UNDEFINED;
     }
@@ -66,6 +73,11 @@ int scriptableobject_property_set (
 
     ScopeGuard guard ([=] { JS_FreeCString (ctx, name); });
 
+    // a script's own field, kept on the object as on any other
+    if (!container->object.getProperties ().contains (name)) {
+	return JS_DefinePropertyValue (ctx, receiver, atom, JS_DupValue (ctx, val), JS_PROP_C_W_E);
+    }
+
     // a missing value must not wipe a layer's position or visibility
     if (JS_IsUndefined (val) || JS_IsNull (val)) {
 	return 1;
@@ -75,7 +87,7 @@ int scriptableobject_property_set (
 	// thisLayer.visible = false and the like change the layer itself
 	container->adapter.getEngine ().jsToDynamic (val, container->object.getProperty (name));
     } catch (const std::exception& e) {
-	// unknown property or a value it cannot hold: ignored, like reading one gives undefined
+	// a value the property cannot hold is ignored
     }
 
     // true even when ignored: strict mode scripts would throw on false and stop their update ()
@@ -84,6 +96,9 @@ int scriptableobject_property_set (
 
 ScriptableObjectAdapter::ScriptableObjectAdapter (ScriptEngine& engine, std::string name) :
     ObjectAdapter (engine), m_exoticMethods (), m_name (std::move (name)) {
+    // reads and writes of the layer's properties (thisLayer.origin, .visible, ...) reach the layer
+    this->m_exoticMethods.get_property = scriptableobject_property_get;
+    this->m_exoticMethods.set_property = scriptableobject_property_set;
     this->registerType (
 	{
 	    .class_name = m_name.c_str (),
@@ -101,6 +116,13 @@ JSValue ScriptableObjectAdapter::instantiate (ScriptableObject& object) {
     );
 
     return result;
+}
+
+WallpaperEngine::Scripting::ScriptableObject* ScriptableObjectAdapter::toObject (JSValueConst value) const {
+    // checks the class: a script can pass any object here
+    const auto* container = static_cast<OpaqueScriptableObjectAdapter*> (JS_GetOpaque (value, this->m_classId));
+
+    return container == nullptr ? nullptr : &container->object;
 }
 
 void scriptableobject_finalizer (JSRuntime* rt, JSValueConst val) {

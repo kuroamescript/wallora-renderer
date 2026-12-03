@@ -53,6 +53,7 @@ public:
 	JSValue module;
 	/** The script's thisLayer, owned by m_layerObjects */
 	JSValue layer;
+	bool initialized = false;
     };
     struct JSObjectAdapters {
 	std::unique_ptr<Adapters::ScriptableObjectAdapter> object;
@@ -75,6 +76,8 @@ public:
     JSValue newVector (const glm::vec4& value) const;
     /** Stores a script's value (number, boolean, string or vector) in a property */
     void jsToDynamic (JSValue value, DynamicValue& target) const;
+    /** The one script object of a layer, so what a script adds to it stays; owned by the engine */
+    JSValue getLayer (ScriptableObject& object);
     /** Logs what a script reports, each distinct message once: a script failing every frame would flood the log */
     void logScriptMessage (const std::string& message, bool error);
     /** Takes the pending exception and logs it, naming where it came from */
@@ -150,6 +153,9 @@ public:
 
     const JSObjectAdapters& getAdapters () const { return m_adapters; }
     const Render::Wallpapers::CScene& getScene () const { return m_scene; }
+    Render::Wallpapers::CScene& getScene () { return m_scene; }
+    EngineObject& getEngineObject () const { return *m_engineObject; }
+    ScriptPropertiesObject& getScriptPropertiesObject () const { return *m_scriptPropertiesObject; }
 
 private:
     /** Runs a module's top level and returns its exports, or undefined (logged) if it fails */
@@ -182,8 +188,10 @@ private:
 
     /** Makes the module the running one: its scriptProperties and its thisLayer */
     void enterModule (LoadedModule& module);
-    /** Calls one of the module's functions with its value and keeps what it returns, if anything */
-    void runModuleFunction (LoadedModule& module, const char* name);
+    /** Calls one of the module's functions with its value and keeps what it returns, if anything; false if it threw */
+    bool runModuleFunction (LoadedModule& module, const char* name);
+    /** Runs the module's init, undoing what it changed on its layer if it fails */
+    void runInit (LoadedModule& module);
 
     ScriptLayerHandle m_nextLayerId = 1;
     bool m_layerRegistryReady = false;
@@ -195,4 +203,10 @@ private:
 
     JSObjectAdapters m_adapters;
 };
+
+/**
+ * The engine running a context's scripts. Native functions reach their objects through it, never through `this`:
+ * a script can call them with any object as `this`, and taking its internals for another type corrupts memory
+ */
+inline ScriptEngine& engineOf (JSContext* ctx) { return *static_cast<ScriptEngine*> (JS_GetContextOpaque (ctx)); }
 } // namespace WallpaperEngine::Scripting

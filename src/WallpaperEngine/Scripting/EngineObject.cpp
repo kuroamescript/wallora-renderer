@@ -131,25 +131,20 @@ JSValue engine_set_timeout (JSContext* ctx, JSValueConst this_val, int argc, JSV
 }
 
 JSValue engine_get_canvas_size (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    JSClassID classId = 0;
-    const auto* engine = static_cast<EngineObject*> (JS_GetAnyOpaque (this_val, &classId));
-    const auto& scene = engine->getScene ();
+    auto& engine = engineOf (ctx);
+    const auto& scene = engine.getScene ();
 
-    return engine->getEngine ().newVector (
-	{ static_cast<float> (scene.getWidth ()), static_cast<float> (scene.getHeight ()) }
-    );
+    return engine.newVector ({ static_cast<float> (scene.getWidth ()), static_cast<float> (scene.getHeight ()) });
 }
 
 JSValue engine_register_audio_buffers (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
-    JSClassID classId = 0;
-    auto* engine = static_cast<EngineObject*> (JS_GetAnyOpaque (this_val, &classId));
     int resolution = 16;
 
     if (argc > 0) {
 	JS_ToInt32 (ctx, &resolution, argv[0]);
     }
 
-    return engine->registerAudioBuffers (resolution);
+    return engineOf (ctx).getEngineObject ().registerAudioBuffers (resolution);
 }
 
 EngineObject::EngineObject (ScriptEngine& engine, Render::Wallpapers::CScene& scene) :
