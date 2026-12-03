@@ -47,6 +47,7 @@ public:
 
     [[nodiscard]] const std::vector<CObject*>& getObjectsByRenderOrder () const;
     [[nodiscard]] const CObject* getObject (int id) const;
+    [[nodiscard]] CObject* getObject (int id);
 
     /**
      * A layer a script creates while the scene runs (thisScene.createLayer), drawn above the others

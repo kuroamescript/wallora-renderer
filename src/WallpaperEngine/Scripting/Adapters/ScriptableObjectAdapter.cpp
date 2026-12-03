@@ -94,6 +94,25 @@ int scriptableobject_property_set (
     return 1;
 }
 
+/** thisLayer.getParent (): the group or layer this one sits in, or null */
+JSValue scriptableobject_get_parent (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    auto& engine = WallpaperEngine::Scripting::engineOf (ctx);
+    const auto* object = engine.getAdapters ().object->toObject (this_val);
+
+    if (object == nullptr) {
+	return JS_ThrowTypeError (ctx, "getParent: not a layer");
+    }
+
+    const auto& parentId = object->getObject ().parent;
+    auto* parent = parentId.has_value () ? engine.getScene ().getObject (*parentId) : nullptr;
+
+    if (parent == nullptr || !parent->is<WallpaperEngine::Scripting::ScriptableObject> ()) {
+	return JS_NULL;
+    }
+
+    return JS_DupValue (ctx, engine.getLayer (*parent->as<WallpaperEngine::Scripting::ScriptableObject> ()));
+}
+
 ScriptableObjectAdapter::ScriptableObjectAdapter (ScriptEngine& engine, std::string name) :
     ObjectAdapter (engine), m_exoticMethods (), m_name (std::move (name)) {
     // reads and writes of the layer's properties (thisLayer.origin, .visible, ...) reach the layer
@@ -106,6 +125,15 @@ ScriptableObjectAdapter::ScriptableObjectAdapter (ScriptEngine& engine, std::str
 	    .exotic = &m_exoticMethods,
 	}
     );
+
+    // the layer methods, found through the prototype by the property getter above
+    JSContext* ctx = engine.getContext ();
+    const JSValue prototype = JS_NewObject (ctx);
+    JS_DefinePropertyValueStr (
+	ctx, prototype, "getParent", JS_NewCFunction (ctx, scriptableobject_get_parent, "getParent", 0),
+	JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE
+    );
+    JS_SetClassProto (ctx, this->m_classId, prototype);
 }
 
 JSValue ScriptableObjectAdapter::instantiate (ScriptableObject& object) {

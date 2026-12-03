@@ -1,3 +1,4 @@
+#include "WallpaperEngine/Render/Objects/CGroup.h"
 #include "WallpaperEngine/Render/Objects/CImage.h"
 #include "WallpaperEngine/Render/Objects/CParticle.h"
 #include "WallpaperEngine/Render/Objects/CSound.h"
@@ -257,8 +258,8 @@ Render::CObject* CScene::dispatchObjectType (const Object& object) {
 
 	renderObject = new Objects::CParticle (*this, particleData);
     } else {
-	sLog.error ("Unknown object type, creating placeholder, empty object: ", object.id);
-	renderObject = new CObject (*this, object);
+	// an object of no type is a group: the layers inside it move and hide with it
+	renderObject = new Objects::CGroup (*this, object);
     }
 
     try {
@@ -522,6 +523,11 @@ const glm::vec3* CScene::getLightPositions () const { return this->m_lightPositi
 const glm::vec4* CScene::getLightColors () const { return this->m_lightColors.data (); }
 
 const CObject* CScene::getObject (int id) const {
+    const auto object = this->m_objects.find (id);
+    return object == this->m_objects.end () ? nullptr : object->second;
+}
+
+CObject* CScene::getObject (int id) {
     const auto object = this->m_objects.find (id);
     return object == this->m_objects.end () ? nullptr : object->second;
 }

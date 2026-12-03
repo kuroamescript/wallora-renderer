@@ -47,6 +47,8 @@
 > - `thisScene.createLayer`, `sortLayer` and `getLayerIndex` exist: audio visualizers build their bars, and assets of
 >   scripts published as their own Workshop item are found under `workshop/<id>/`. `init ()` runs once the whole
 >   scene is loaded; if it fails, what it changed on its layer is undone, so a half set up script can't hide it.
+> - `thisLayer.getParent ()` returns the group or layer a layer sits in. Groups are script layers too: scripts move,
+>   scale and hide them, and a group's own property scripts run.
 > - Native script functions no longer take `this` on trust: calling one with another object as `this` corrupted
 >   memory.
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.

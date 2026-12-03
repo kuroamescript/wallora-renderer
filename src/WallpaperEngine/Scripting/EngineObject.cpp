@@ -147,6 +147,11 @@ JSValue engine_register_audio_buffers (JSContext* ctx, JSValueConst this_val, in
     return engineOf (ctx).getEngineObject ().registerAudioBuffers (resolution);
 }
 
+/** engine.isRunningInEditor (): never, this is the wallpaper itself */
+JSValue engine_is_running_in_editor (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    return JS_FALSE;
+}
+
 EngineObject::EngineObject (ScriptEngine& engine, Render::Wallpapers::CScene& scene) :
     m_scene (scene), m_engine (engine), m_instanceId (++EngineInstanceId), m_classId (0) {
     this->m_definition = { .class_name = "IEngine" };
@@ -214,6 +219,11 @@ EngineObject::EngineObject (ScriptEngine& engine, Render::Wallpapers::CScene& sc
     JS_DefinePropertyValueStr (
 	this->m_engine.getContext (), this->m_instance, "registerAudioBuffers",
 	JS_NewCFunction (this->m_engine.getContext (), engine_register_audio_buffers, "registerAudioBuffers", 1),
+	JS_PROP_ENUMERABLE
+    );
+    JS_DefinePropertyValueStr (
+	this->m_engine.getContext (), this->m_instance, "isRunningInEditor",
+	JS_NewCFunction (this->m_engine.getContext (), engine_is_running_in_editor, "isRunningInEditor", 0),
 	JS_PROP_ENUMERABLE
     );
     // TODO: ADD THE REST OF THE DEFINITION!
