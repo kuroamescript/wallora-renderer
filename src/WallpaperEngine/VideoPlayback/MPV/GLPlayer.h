@@ -45,6 +45,16 @@ public:
     void setVolume (double volume);
     void setPaused ();
     void clearPaused ();
+    [[nodiscard]] bool isPaused () const;
+    /** Jumps to a time in seconds; ignored until the video has loaded */
+    void seek (double seconds);
+    /** @return Seconds into the video, or 0 until it has loaded */
+    [[nodiscard]] double getPosition () const;
+    /** @return The video's length in seconds, or 0 until it has loaded */
+    [[nodiscard]] double getDuration () const;
+    /** Playback speed, 1 is normal */
+    void setSpeed (double speed);
+    [[nodiscard]] double getSpeed () const;
 
     void render () const;
 
@@ -71,6 +81,7 @@ protected:
     bool m_muted = false;
     bool m_untimed = false;
     bool m_paused = false;
+    double m_speed = 1.0;
     std::optional<std::filesystem::path> m_file;
     std::optional<MemoryStreamProtocolUniquePtr> m_stream;
     uint32_t m_usageCount = 0;

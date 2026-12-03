@@ -3,6 +3,7 @@
 #include "Adapters/ScriptableObjectAdapter.h"
 #include "ScriptPropertiesObject.h"
 #include "ScriptableObject.h"
+#include "VideoTexture.h"
 #include "WallpaperEngine/Audio/AudioContext.h"
 #include "WallpaperEngine/Audio/Drivers/Recorders/PlaybackRecorder.h"
 #include "WallpaperEngine/Data/Utils/ScopeGuard.h"
@@ -252,6 +253,8 @@ ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& media
     this->m_globalThis = JS_GetGlobalObject (this->m_context);
     // lets functions the scripts call find their way back to this engine
     JS_SetContextOpaque (this->m_context, this);
+
+    registerVideoTexture (this->m_context);
 
     this->m_adapters = {
 	.object

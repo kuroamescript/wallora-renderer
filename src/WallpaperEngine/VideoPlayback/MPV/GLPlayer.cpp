@@ -120,6 +120,39 @@ void GLPlayer::clearPaused () {
     }
 }
 
+bool GLPlayer::isPaused () const { return this->m_paused; }
+
+void GLPlayer::seek (double seconds) {
+    if (this->m_handle) {
+	mpv_set_property (this->m_handle, "time-pos", MPV_FORMAT_DOUBLE, &seconds);
+    }
+}
+
+/** A time property of the playing video in seconds, 0 while mpv doesn't know it yet */
+static double timeProperty (mpv_handle* handle, const char* name) {
+    double value = 0.0;
+
+    if (handle == nullptr || mpv_get_property (handle, name, MPV_FORMAT_DOUBLE, &value) < 0) {
+	return 0.0;
+    }
+
+    return value;
+}
+
+double GLPlayer::getPosition () const { return timeProperty (this->m_handle, "time-pos"); }
+
+double GLPlayer::getDuration () const { return timeProperty (this->m_handle, "duration"); }
+
+void GLPlayer::setSpeed (double speed) {
+    this->m_speed = speed;
+
+    if (this->m_handle) {
+	mpv_set_property (this->m_handle, "speed", MPV_FORMAT_DOUBLE, &this->m_speed);
+    }
+}
+
+double GLPlayer::getSpeed () const { return this->m_speed; }
+
 void GLPlayer::render () const {
     // rendering should only happen if the texture is in use
     if (this->m_handle == nullptr) {
@@ -238,6 +271,7 @@ void GLPlayer::init () {
     mpv_set_property_string (this->m_handle, "hwdec", hwdec.c_str ());
     mpv_set_property_string (this->m_handle, "loop", "inf");
     mpv_set_property (this->m_handle, "volume", MPV_FORMAT_DOUBLE, &this->m_volume);
+    mpv_set_property (this->m_handle, "speed", MPV_FORMAT_DOUBLE, &this->m_speed);
 
     // initialize gl context for mpv
     mpv_opengl_init_params gl_init_params { get_proc_address, this };

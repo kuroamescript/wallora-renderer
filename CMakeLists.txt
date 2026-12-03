@@ -533,6 +533,8 @@ set(COMMON_SOURCES
 
     src/WallpaperEngine/Scripting/ConsoleObject.h
     src/WallpaperEngine/Scripting/ConsoleObject.cpp
+    src/WallpaperEngine/Scripting/VideoTexture.h
+    src/WallpaperEngine/Scripting/VideoTexture.cpp
     src/WallpaperEngine/Scripting/EngineObject.h
     src/WallpaperEngine/Scripting/EngineObject.cpp
     src/WallpaperEngine/Scripting/InputObject.h

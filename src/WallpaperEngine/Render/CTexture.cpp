@@ -264,5 +264,7 @@ void CTexture::update () const {
     }
 }
 
+GLPlayer* CTexture::getVideoPlayer () const { return this->m_player.get (); }
+
 // CTextures are always ready to be rendered at all times
 bool CTexture::isReady () const { return true; }

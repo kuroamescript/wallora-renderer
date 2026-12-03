@@ -4,6 +4,7 @@
 
 #include "WallpaperEngine/Scripting/Builtins.generated.h"
 #include "WallpaperEngine/Scripting/ScriptEngine.h"
+#include "WallpaperEngine/Scripting/VideoTexture.h"
 #include "quickjs.h"
 
 namespace {
@@ -12,6 +13,11 @@ namespace {
 std::string evaluate (const std::string& expression, bool module = false) {
     JSRuntime* runtime = JS_NewRuntime ();
     JSContext* context = JS_NewContext (runtime);
+    // a video texture without a video: what a script gets is checked, not the playback
+    WallpaperEngine::Scripting::registerVideoTexture (context);
+    const JSValue globals = JS_GetGlobalObject (context);
+    JS_SetPropertyStr (context, globals, "emptyVideo", WallpaperEngine::Scripting::newVideoTexture (context, nullptr));
+    JS_FreeValue (context, globals);
     JS_SetModuleLoaderFunc (runtime, nullptr, WallpaperEngine::Scripting::loadBuiltinModule, nullptr);
     const std::string builtins = WallpaperEngine::Scripting::SCENE_SCRIPT_BUILTINS;
     JS_FreeValue (context, JS_Eval (context, builtins.c_str (), builtins.size (), "<builtins>", JS_EVAL_TYPE_GLOBAL));
@@ -116,4 +122,11 @@ TEST_CASE ("Scripts import the built-in modules") {
 	evaluate ("import 'WEMissing'; globalThis.result = 1;", true)
 	== "ReferenceError: could not load module 'WEMissing'"
     );
+}
+
+TEST_CASE ("Video texture methods only work on a video texture") {
+    CHECK (evaluate ("typeof emptyVideo.play") == "function");
+    CHECK (evaluate ("emptyVideo.play.call ({})") == "TypeError: not an IVideoTexture");
+    CHECK (evaluate ("emptyVideo.setCurrentTime.call (new Vec3 (), 1)") == "TypeError: not an IVideoTexture");
+    CHECK (evaluate ("emptyVideo.isPlaying ()") == "TypeError: not an IVideoTexture");
 }

@@ -3,8 +3,10 @@
 #include <utility>
 
 #include "WallpaperEngine/Data/Utils/ScopeGuard.h"
+#include "WallpaperEngine/Render/Objects/CImage.h"
 #include "WallpaperEngine/Scripting/ScriptEngine.h"
 #include "WallpaperEngine/Scripting/ScriptableObject.h"
+#include "WallpaperEngine/Scripting/VideoTexture.h"
 
 using namespace WallpaperEngine::Data::Model;
 using namespace WallpaperEngine::Data::Utils;
@@ -113,6 +115,33 @@ JSValue scriptableobject_get_parent (JSContext* ctx, JSValueConst this_val, int 
     return JS_DupValue (ctx, engine.getLayer (*parent->as<WallpaperEngine::Scripting::ScriptableObject> ()));
 }
 
+/** thisLayer.getVideoTexture (): the video an image layer shows, or null */
+JSValue scriptableobject_get_video_texture (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    auto* object = WallpaperEngine::Scripting::engineOf (ctx).getAdapters ().object->toObject (this_val);
+
+    if (object == nullptr) {
+	return JS_ThrowTypeError (ctx, "getVideoTexture: not a layer");
+    }
+
+    if (!object->is<WallpaperEngine::Render::Objects::CImage> ()) {
+	return JS_NULL;
+    }
+
+    auto texture = object->as<WallpaperEngine::Render::Objects::CImage> ()->getTexture ();
+
+    if (texture == nullptr || texture->getVideoPlayer () == nullptr) {
+	return JS_NULL;
+    }
+
+    return WallpaperEngine::Scripting::newVideoTexture (ctx, std::move (texture));
+}
+
+// static: QuickJS keeps pointers to these entries and creates each function on its first use
+const JSCFunctionListEntry layerMethods[] = {
+    JS_CFUNC_DEF ("getParent", 0, scriptableobject_get_parent),
+    JS_CFUNC_DEF ("getVideoTexture", 0, scriptableobject_get_video_texture),
+};
+
 ScriptableObjectAdapter::ScriptableObjectAdapter (ScriptEngine& engine, std::string name) :
     ObjectAdapter (engine), m_exoticMethods (), m_name (std::move (name)) {
     // reads and writes of the layer's properties (thisLayer.origin, .visible, ...) reach the layer
@@ -129,10 +158,7 @@ ScriptableObjectAdapter::ScriptableObjectAdapter (ScriptEngine& engine, std::str
     // the layer methods, found through the prototype by the property getter above
     JSContext* ctx = engine.getContext ();
     const JSValue prototype = JS_NewObject (ctx);
-    JS_DefinePropertyValueStr (
-	ctx, prototype, "getParent", JS_NewCFunction (ctx, scriptableobject_get_parent, "getParent", 0),
-	JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE
-    );
+    JS_SetPropertyFunctionList (ctx, prototype, layerMethods, std::size (layerMethods));
     JS_SetClassProto (ctx, this->m_classId, prototype);
 }
 
