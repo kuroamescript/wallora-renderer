@@ -56,6 +56,7 @@
 >   again.
 > - Audio fixes: mono files no longer overflow the resampling buffer, streams no longer share one decoder
 >   position, the last packet of a sound is played, and the audio thread never waits for a file to be read.
+>   Removing a sound waits until the mixer is done with it and frees its buffers.
 > - Native script functions no longer take `this` on trust: calling one with another object as `this` corrupted
 >   memory.
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.

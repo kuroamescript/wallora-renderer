@@ -99,9 +99,11 @@ AudioStream::~AudioStream () {
 
     this->m_audioThread = nullptr;
 
-    if (this->m_queue != nullptr) {
-	// wait for the audio buffers to be done
-	SDL_CondWait (this->m_queue->wait, this->m_queue->mutex);
+    // the driver no longer mixes it (removeStream) and the read thread is gone: what is left needs no lock
+    if (this->m_queue != nullptr && this->m_queue->packetList != nullptr) {
+	for (AVPacket* queued = nullptr; this->popPacket (queued);) {
+	    av_packet_free (&queued);
+	}
     }
 
     if (this->m_swrctx != nullptr && swr_is_initialized (this->m_swrctx) == true) {
@@ -123,6 +125,11 @@ AudioStream::~AudioStream () {
 #else
 	av_fifo_freep2 (&this->m_queue->packetList);
 #endif /* FF_API_FIFO_OLD_API */
+    }
+
+    if (this->m_queue != nullptr) {
+	SDL_DestroyMutex (this->m_queue->mutex);
+	SDL_DestroyCond (this->m_queue->wait);
     }
 
     delete this->m_queue;

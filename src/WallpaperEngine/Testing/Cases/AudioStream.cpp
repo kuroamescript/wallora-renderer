@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -13,6 +14,7 @@
 #include "WallpaperEngine/Audio/Drivers/AudioDriver.h"
 #include "WallpaperEngine/Audio/Drivers/Detectors/AudioPlayingDetector.h"
 #include "WallpaperEngine/Audio/Drivers/Recorders/PlaybackRecorder.h"
+#include "WallpaperEngine/Audio/Drivers/SDLAudioDriver.h"
 #include "WallpaperEngine/Render/Drivers/Detectors/FullScreenDetector.h"
 
 using namespace WallpaperEngine;
@@ -20,6 +22,7 @@ using Application::ApplicationContext;
 using Audio::AudioContext;
 using Audio::AudioStream;
 using Audio::Drivers::AudioDriver;
+using Audio::Drivers::SDLAudioDriver;
 using Audio::Drivers::Detectors::AudioPlayingDetector;
 using Audio::Drivers::Recorders::PlaybackRecorder;
 using Render::Drivers::Detectors::FullScreenDetector;
@@ -107,4 +110,39 @@ TEST_CASE ("Sounds end, start over on play and stay silent on stop") {
     stream.setPlaying (true);
     stream.setPlaying (false);
     CHECK_FALSE (stream.isPlaying ());
+}
+
+TEST_CASE ("Removing a sound waits for the mixer") {
+    ApplicationContext context (1, const_cast<char**> (streamArgv));
+    context.state.general.keepRunning = true;
+    context.state.audio.volume = 0;
+    FullScreenDetector fullscreen (context);
+    AudioPlayingDetector detector (context, fullscreen);
+    PlaybackRecorder recorder;
+    // SDL's dummy output runs the mixer without a sound card
+    setenv ("SDL_AUDIODRIVER", "dummy", 1);
+    SDLAudioDriver driver (context, detector, recorder);
+    unsetenv ("SDL_AUDIODRIVER");
+    AudioContext audio (driver);
+    AudioStream stream (audio, std::make_shared<std::istringstream> (wav ()));
+    const int id = driver.addStream (&stream);
+    std::atomic<bool> removed = false;
+
+    // the audio callback is mixing the stream
+    SDL_LockMutex (driver.getStreamMutex ());
+
+    std::thread remover ([&] {
+	driver.removeStream (id);
+	removed = true;
+    });
+
+    std::this_thread::sleep_for (std::chrono::milliseconds (50));
+    // the stream's owner deletes it right after: it must not go while the mixer uses it
+    CHECK_FALSE (removed);
+
+    SDL_UnlockMutex (driver.getStreamMutex ());
+    remover.join ();
+
+    CHECK (removed);
+    CHECK (driver.getStreams ().empty ());
 }
