@@ -142,7 +142,8 @@ CImage::CImage (Wallpapers::CScene& scene, const Image& image) :
     // detect texture (if any)
     if (this->m_texture == nullptr) {
 	if (this->m_image.model->solidlayer && size.x == 0.0f && size.y == 0.0f) {
-	    size.x = scene_width;
+	    // a shape quad is as tall as the canvas on both axes
+	    size.x = this->m_image.shape ? scene_height : scene_width;
 	    size.y = scene_height;
 	}
 	// if (this->m_image->isSolid ()) // layer receives cursor events:
@@ -1083,8 +1084,8 @@ void CImage::setup () {
     // TODO: CHECK ORDER OF THINGS, 2419444134'S ID 27 DEPENDS ON 104'S COMPOSITE_A WHEN OUR LAST RENDER IS ON
     // COMPOSITE_B
     // TODO: SUPPORT PASSTHROUGH (IT'S A SHADER)
-    if (this->m_image.model->passthrough) {
-	// passthrough images without effects are bad, do not draw them
+    if (this->m_image.model->passthrough || this->m_image.shape) {
+	// passthrough images and shapes without effects are bad, do not draw them
 	if (this->m_image.effects.empty ()) {
 	    return;
 	}
@@ -1254,6 +1255,11 @@ void CImage::setup () {
 
 	(*last)->setBlendingMode ((*first)->getBlendingMode ());
 	(*first)->setBlendingMode (BlendingMode_Normal);
+    }
+
+    // a shape's last effect is added onto the scene, like Wallpaper Engine draws light shafts
+    if (this->m_image.shape && !this->m_passes.empty ()) {
+	this->m_passes.back ()->setBlendingMode (BlendingMode_Additive);
     }
 
     CRenderable::setup ();

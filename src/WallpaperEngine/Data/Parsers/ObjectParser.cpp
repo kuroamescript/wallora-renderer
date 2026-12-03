@@ -23,7 +23,7 @@ ObjectUniquePtr ObjectParser::parse (const JSON& it, const Project& project) {
     const auto particleIt = it.find ("particle");
     const auto textIt = it.find ("text");
     const auto lightIt = it.find ("light");
-    // use shape to refer to VolumeLight
+    // light shafts and other volume effects: an untextured quad drawn only through its effects
     const auto shapeIt = it.find ("shape");
     // Only an inline definition or a file path is a particle system; other objects (text
     // objects, for example) can carry a placeholder like "particle": "None".
@@ -82,7 +82,13 @@ ObjectUniquePtr ObjectParser::parse (const JSON& it, const Project& project) {
     } else if (lightIt != it.end () && lightIt->is_string ()) {
 	return parseLight (it, project, std::move (basedata));
     } else if (shapeIt != it.end ()) {
-	sLog.error ("VolumeLight objects are not supported yet");
+	if (shapeIt->is_string () && shapeIt->get<std::string> () == "quad") {
+	    auto shape = parseImage (it, project, std::move (basedata), "models/util/solidlayer.json");
+	    shape->shape = true;
+	    return shape;
+	}
+
+	sLog.error ("Unsupported shape object: ", shapeIt->dump ());
     } else {
 	if (!it.optional ("solid", false)) {
 	    // dump the object for now, might want to change later

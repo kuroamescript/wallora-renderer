@@ -125,6 +125,8 @@ struct ImageData {
     std::vector<ImageEffectUniquePtr> effects;
     /** The animation layers used in the puppet warp */
     std::vector<ImageAnimationLayerUniquePtr> animationLayers;
+    /** An untextured "shape" quad (light shafts) that only its effects draw */
+    bool shape = false;
 };
 
 class Image : public Object, public ImageData {
