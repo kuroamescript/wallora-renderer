@@ -180,8 +180,10 @@ void WaylandOutputViewport::setupLS () {
 	    break;
     }
 
+    // "desktop" makes KWin treat the surface as the desktop, so "Show Desktop"/"Peek at Desktop" keeps the wallpaper
+    // visible instead of hiding it like a normal window and revealing the Plasma wallpaper underneath
     layerSurface = zwlr_layer_shell_v1_get_layer_surface (
-	m_driver->getWaylandContext ()->layerShell, surface, output, wlrLayer, "linux-wallpaperengine"
+	m_driver->getWaylandContext ()->layerShell, surface, output, wlrLayer, "desktop"
     );
 
     if (!layerSurface) {

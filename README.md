@@ -59,6 +59,9 @@
 >   Removing a sound waits until the mixer is done with it and frees its buffers.
 > - Native script functions no longer take `this` on trust: calling one with another object as `this` corrupted
 >   memory.
+> - On Wayland the wallpaper registers its layer as `desktop`, so KDE's "Show Desktop" and "Peek at Desktop" keep
+>   it visible instead of hiding it like a window. Layer rules in niri or Hyprland must match `desktop` instead of
+>   `linux-wallpaperengine`.
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.
 > - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
 >   problems affect how many of them.
