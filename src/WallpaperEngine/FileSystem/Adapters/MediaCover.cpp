@@ -1,3 +1,4 @@
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -11,6 +12,26 @@
 using namespace WallpaperEngine::FileSystem;
 using namespace WallpaperEngine::FileSystem::Adapters;
 
+std::optional<std::filesystem::path> WallpaperEngine::FileSystem::Adapters::filePathFromUrl (const std::string& url) {
+    if (!url.starts_with ("file://")) {
+	return std::nullopt;
+    }
+
+    std::string path;
+    const auto hex = [&url] (size_t index) { return std::isxdigit (static_cast<unsigned char> (url[index])) != 0; };
+
+    for (size_t index = 7; index < url.size (); index++) {
+	if (url[index] == '%' && index + 2 < url.size () && hex (index + 1) && hex (index + 2)) {
+	    path += static_cast<char> (std::stoi (url.substr (index + 1, 2), nullptr, 16));
+	    index += 2;
+	} else {
+	    path += url[index];
+	}
+    }
+
+    return path;
+}
+
 ReadStreamSharedPtr MediaCoverAdapter::open (const std::filesystem::path& path) const {
     if (path != "$mediaThumbnail") {
 	throw std::filesystem::filesystem_error (
@@ -22,17 +43,16 @@ ReadStreamSharedPtr MediaCoverAdapter::open (const std::filesystem::path& path) 
 	throw std::filesystem::filesystem_error ("Media source does not have a valid URL", path, std::error_code ());
     }
 
-    std::string album = *source.getMediaInfo ().url;
+    const std::string& album = *source.getMediaInfo ().url;
+    const auto cover = filePathFromUrl (album);
 
-    if (album.starts_with ("file://")) {
-	album = album.substr (7);
-    } else {
+    if (!cover.has_value ()) {
 	throw std::filesystem::filesystem_error (
 	    "Only file:// URLs are supported for media covers", album, std::error_code ()
 	);
     }
 
-    std::filesystem::path file = std::filesystem::absolute (album);
+    std::filesystem::path file = std::filesystem::absolute (*cover);
 
     if (std::filesystem::exists (file) == false) {
 	throw std::filesystem::filesystem_error ("Media file does not exist", file, std::error_code ());

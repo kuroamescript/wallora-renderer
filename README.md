@@ -68,6 +68,8 @@
 > - `mediaThumbnailChanged` carries the album cover's colours (its most common one, two that differ from it, a
 >   text colour readable on it, black or white) instead of fixed greys. `hasThumbnail` is true only for a cover the
 >   renderer can read, a local `file://` image.
+> - Covers in folders with spaces or letters like `ö` in their name are found: players write these as `%20` and
+>   `%C3%B6` in the cover's address, which was taken literally, so the cover stayed empty.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.
