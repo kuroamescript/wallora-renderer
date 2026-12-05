@@ -251,9 +251,9 @@ CPass::resolveTextureAnimationState (const std::shared_ptr<const TextureProvider
 	return state;
     }
 
-    double currentRenderTime = fmod (
-	static_cast<double> (this->getContext ().getDriver ().getRenderTime ()), this->m_renderable.getAnimationTime ()
-    );
+    // the scene clock, or where a script moved the layer's animation to
+    const auto& animation = this->m_renderable.getTextureAnimation ();
+    double currentRenderTime = animation == nullptr ? 0.0 : animation->getPosition ();
 
     for (const auto& frameCur : texture->getFrames ()) {
 	currentRenderTime -= frameCur->frametime;

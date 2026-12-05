@@ -80,6 +80,8 @@ private:
 
     glm::ivec2 m_textureSize = { 0, 0 };
     glm::vec2 m_quadSize = { 0.0f, 0.0f };
+    /** thisLayer.size for scripts, a copy of m_quadSize */
+    DynamicValue m_sizeProperty { glm::vec2 (0.0f) };
 
     bool m_valid = false;
 };

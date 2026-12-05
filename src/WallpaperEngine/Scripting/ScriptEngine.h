@@ -74,6 +74,8 @@ public:
     JSValue newVector (const glm::vec2& value) const;
     JSValue newVector (const glm::vec3& value) const;
     JSValue newVector (const glm::vec4& value) const;
+    /** A new Mat4 script object */
+    JSValue newMatrix (const glm::mat4& value) const;
     /** Stores a script's value (number, boolean, string or vector) in a property */
     void jsToDynamic (JSValue value, DynamicValue& target) const;
     /** The one script object of a layer, so what a script adds to it stays; owned by the engine */

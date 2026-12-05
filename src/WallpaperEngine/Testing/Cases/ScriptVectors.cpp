@@ -130,3 +130,14 @@ TEST_CASE ("Video texture methods only work on a video texture") {
     CHECK (evaluate ("emptyVideo.setCurrentTime.call (new Vec3 (), 1)") == "TypeError: not an IVideoTexture");
     CHECK (evaluate ("emptyVideo.isPlaying ()") == "TypeError: not an IVideoTexture");
 }
+
+TEST_CASE ("Script matrices start as the identity and hold a translation") {
+    CHECK (evaluate ("new Mat4 ().toString ()") == "1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1");
+    CHECK (evaluate ("const m = new Mat4 (); m.translation (new Vec3 (3, 4, 5)); m.m[12] + ' ' + m.m[14]") == "3 5");
+    // a Vec2 keeps the depth
+    CHECK (
+	evaluate ("const m = new Mat4 (); m.m[14] = 5; m.translation (new Vec2 (3, 4)); m.translation ().toString ()")
+	== "3 4 5"
+    );
+    CHECK (evaluate ("const m = new Mat4 (); const c = m.copy (); c.m[0] = 2; m.m[0] + ' ' + c.m[0]") == "1 2");
+}

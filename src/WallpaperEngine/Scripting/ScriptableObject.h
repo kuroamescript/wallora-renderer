@@ -28,5 +28,7 @@ protected:
 
 private:
     std::map<std::string, PropertyEntry> m_properties;
+    /** thisLayer.name, the layer's name in the editor */
+    DynamicValue m_name;
 };
 }

@@ -159,6 +159,8 @@ private:
     glm::vec4 m_pos = {};
     glm::vec3 m_sceneCenter = {};
     glm::vec2 m_size = {};
+    /** thisLayer.size for scripts, a copy of m_size */
+    DynamicValue m_sizeProperty;
 
     bool m_initialized = false;
 

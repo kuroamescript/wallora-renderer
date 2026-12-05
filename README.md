@@ -51,6 +51,10 @@
 >   scale and hide them, and a group's own property scripts run.
 > - `thisLayer.getVideoTexture ()` controls a layer's video: `play`, `pause`, `stop`, `isPlaying`,
 >   `getCurrentTime`, `setCurrentTime`, `duration` and `rate` (intro clips, videos started by a click).
+> - `thisLayer.getTextureAnimation ()` controls a sprite sheet or GIF: `play`, `pause`, `stop`, `join`,
+>   `isPlaying`, `getFrame`, `setFrame`, `frameCount`, `duration` and `rate` (icons that switch frames, animations
+>   with a pause in between). `thisLayer.getTransformMatrix ()` gives where a layer sits in the scene as a `Mat4`,
+>   and layers tell their `name` and `size` (a text's size as drawn, which backgrounds behind song titles follow).
 > - `engine.setTimeout` and `engine.setInterval` work: the engine never registered itself, so every call failed
 >   and stopped the script that made it.
 > - Every script's `init ()` runs before the first `update ()` of any script, as in Wallpaper Engine: a script that

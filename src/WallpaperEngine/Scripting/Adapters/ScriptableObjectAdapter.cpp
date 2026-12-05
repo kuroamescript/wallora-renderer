@@ -2,11 +2,14 @@
 
 #include <utility>
 
+#include <glm/gtc/matrix_transform.hpp>
+
 #include "WallpaperEngine/Data/Utils/ScopeGuard.h"
 #include "WallpaperEngine/Render/Objects/CImage.h"
 #include "WallpaperEngine/Render/Objects/CSound.h"
 #include "WallpaperEngine/Scripting/ScriptEngine.h"
 #include "WallpaperEngine/Scripting/ScriptableObject.h"
+#include "WallpaperEngine/Scripting/TextureAnimation.h"
 #include "WallpaperEngine/Scripting/VideoTexture.h"
 
 using namespace WallpaperEngine::Data::Model;
@@ -137,6 +140,44 @@ JSValue scriptableobject_get_video_texture (JSContext* ctx, JSValueConst this_va
     return WallpaperEngine::Scripting::newVideoTexture (ctx, std::move (texture));
 }
 
+/** thisLayer.getTextureAnimation (): the sprite sheet or GIF an image layer shows, or null */
+JSValue scriptableobject_get_texture_animation (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    auto* object = WallpaperEngine::Scripting::engineOf (ctx).getAdapters ().object->toObject (this_val);
+
+    if (object == nullptr) {
+	return JS_ThrowTypeError (ctx, "getTextureAnimation: not a layer");
+    }
+
+    if (!object->is<WallpaperEngine::Render::Objects::CImage> ()) {
+	return JS_NULL;
+    }
+
+    const auto* image = object->as<WallpaperEngine::Render::Objects::CImage> ();
+    const auto texture = image->getTexture ();
+
+    if (texture == nullptr || !texture->isAnimated () || image->getTextureAnimation () == nullptr) {
+	return JS_NULL;
+    }
+
+    return WallpaperEngine::Scripting::newTextureAnimation (ctx, image->getTextureAnimation ());
+}
+
+/** thisLayer.getTransformMatrix (): where the layer sits in the scene, moved, turned and scaled with its parents */
+JSValue scriptableobject_get_transform_matrix (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    const auto& engine = WallpaperEngine::Scripting::engineOf (ctx);
+    const auto* object = engine.getAdapters ().object->toObject (this_val);
+
+    if (object == nullptr) {
+	return JS_ThrowTypeError (ctx, "getTransformMatrix: not a layer");
+    }
+
+    const auto [origin, scale, angle] = object->resolveTransform (object->getObject ());
+    const glm::mat4 turned
+	= glm::rotate (glm::translate (glm::mat4 (1.0f), origin), angle, glm::vec3 (0.0f, 0.0f, 1.0f));
+
+    return engine.newMatrix (glm::scale (turned, scale));
+}
+
 /** thisLayer.play () (magic 1) and .stop () (magic 0): starts or stops a sound layer, other layers have no sound */
 JSValue scriptableobject_set_playing (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv, int magic) {
     auto* object = WallpaperEngine::Scripting::engineOf (ctx).getAdapters ().object->toObject (this_val);
@@ -171,6 +212,8 @@ JSValue scriptableobject_is_playing (JSContext* ctx, JSValueConst this_val, int 
 const JSCFunctionListEntry layerMethods[] = {
     JS_CFUNC_DEF ("getParent", 0, scriptableobject_get_parent),
     JS_CFUNC_DEF ("getVideoTexture", 0, scriptableobject_get_video_texture),
+    JS_CFUNC_DEF ("getTextureAnimation", 0, scriptableobject_get_texture_animation),
+    JS_CFUNC_DEF ("getTransformMatrix", 0, scriptableobject_get_transform_matrix),
     JS_CFUNC_MAGIC_DEF ("play", 0, scriptableobject_set_playing, 1),
     JS_CFUNC_MAGIC_DEF ("stop", 0, scriptableobject_set_playing, 0),
     JS_CFUNC_DEF ("isPlaying", 0, scriptableobject_is_playing),

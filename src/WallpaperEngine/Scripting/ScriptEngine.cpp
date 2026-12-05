@@ -3,6 +3,7 @@
 #include "Adapters/ScriptableObjectAdapter.h"
 #include "ScriptPropertiesObject.h"
 #include "ScriptableObject.h"
+#include "TextureAnimation.h"
 #include "VideoTexture.h"
 #include "WallpaperEngine/Audio/AudioContext.h"
 #include "WallpaperEngine/Audio/Drivers/Recorders/PlaybackRecorder.h"
@@ -22,6 +23,7 @@
 #include <cstring>
 #include <ctime>
 #include <future>
+#include <glm/gtc/type_ptr.hpp>
 #include <optional>
 #include <poll.h>
 #include <ranges>
@@ -143,6 +145,27 @@ JSValue ScriptEngine::newVector (const glm::vec4& value) const {
     return this->newVector ({ value.x, value.y, value.z, value.w });
 }
 
+JSValue ScriptEngine::newMatrix (const glm::mat4& value) const {
+    // Mat4 is the class builtins.js defines; its m holds the matrix column by column, as glm does
+    const JSValue constructor = JS_GetPropertyStr (this->m_context, this->m_globalThis, "Mat4");
+    const JSValue matrix = JS_CallConstructor (this->m_context, constructor, 0, nullptr);
+    JS_FreeValue (this->m_context, constructor);
+
+    if (JS_IsException (matrix)) {
+	return matrix;
+    }
+
+    const JSValue components = JS_NewArray (this->m_context);
+    const float* values = glm::value_ptr (value);
+
+    for (uint32_t i = 0; i < 16; i++) {
+	JS_SetPropertyUint32 (this->m_context, components, i, JS_NewFloat64 (this->m_context, values[i]));
+    }
+
+    JS_SetPropertyStr (this->m_context, matrix, "m", components);
+    return matrix;
+}
+
 static void jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source) {
     if (JS_IsException (val)) {
 	return;
@@ -255,6 +278,7 @@ ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& media
     JS_SetContextOpaque (this->m_context, this);
 
     registerVideoTexture (this->m_context);
+    registerTextureAnimation (this->m_context);
 
     this->m_adapters = {
 	.object

@@ -438,6 +438,8 @@ set(COMMON_SOURCES
 
     src/WallpaperEngine/Render/Objects/CRenderable.cpp
     src/WallpaperEngine/Render/Objects/CRenderable.h
+    src/WallpaperEngine/Render/TextureAnimation.cpp
+    src/WallpaperEngine/Render/TextureAnimation.h
     src/WallpaperEngine/Render/Objects/CGroup.h
     src/WallpaperEngine/Render/Objects/CImage.h
     src/WallpaperEngine/Render/Objects/CImage.cpp
@@ -537,6 +539,8 @@ set(COMMON_SOURCES
     src/WallpaperEngine/Scripting/ConsoleObject.cpp
     src/WallpaperEngine/Scripting/VideoTexture.h
     src/WallpaperEngine/Scripting/VideoTexture.cpp
+    src/WallpaperEngine/Scripting/TextureAnimation.h
+    src/WallpaperEngine/Scripting/TextureAnimation.cpp
     src/WallpaperEngine/Scripting/EngineObject.h
     src/WallpaperEngine/Scripting/EngineObject.cpp
     src/WallpaperEngine/Scripting/InputObject.h
@@ -574,6 +578,7 @@ if(BUILD_TESTING)
         src/WallpaperEngine/Testing/Cases/PropertyParser.cpp
         src/WallpaperEngine/Testing/Cases/ScriptVectors.cpp
         src/WallpaperEngine/Testing/Cases/SoundPlaylist.cpp
+        src/WallpaperEngine/Testing/Cases/TextureAnimation.cpp
         src/WallpaperEngine/Testing/Cases/PulseAudioPlayingDetector.cpp)
 endif()
 

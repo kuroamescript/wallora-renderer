@@ -96,3 +96,19 @@ globalThis.MediaPlaybackEvent = globalThis.MediaPlaybackEvent || {
     return k < 0 ? new V3() : this.multiply(eta).subtract(new V3(n).multiply(eta * d + Math.sqrt(k)));
   };
 })();
+
+// Mat4 as SceneScript documents it: the matrix column by column in m, as thisLayer.getTransformMatrix () fills it
+// shortcut: only m, translation, copy and toString; add the rest of Mat4 when a wallpaper needs it
+globalThis.Mat4 = class Mat4 {
+  constructor() { this.m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; }
+  translation(position) {
+    if (position == null) return new Vec3(this.m[12], this.m[13], this.m[14]);
+    const t = new Vec3(position);
+    this.m[12] = t.x;
+    this.m[13] = t.y;
+    // a Vec2 leaves the depth as it is
+    if (typeof position !== 'object' || 'z' in position) this.m[14] = t.z;
+  }
+  copy() { const c = new Mat4(); c.m = this.m.slice(); return c; }
+  toString() { return this.m.join(' '); }
+};

@@ -8,7 +8,11 @@
 using namespace WallpaperEngine::Render;
 using namespace WallpaperEngine::Scripting;
 
-ScriptableObject::ScriptableObject (Wallpapers::CScene& scene, const Object& object) : CObject (scene, object) { }
+ScriptableObject::ScriptableObject (Wallpapers::CScene& scene, const Object& object) :
+    CObject (scene, object), m_name (object.name) {
+    // scripts tell layers apart by it, one script shared by several layers picks its settings with it
+    this->registerProperty ("name", this->m_name);
+}
 
 void ScriptableObject::registerGroupProperties () {
     // only fills in what the layer type did not register: an image, particle or text draws with its own scale,

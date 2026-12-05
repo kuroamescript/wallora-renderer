@@ -28,14 +28,19 @@ void CRenderable::detectTexture () {
 void CRenderable::setup () {
     CObject::setup ();
 
-    // calculate full animation time (if any)
-    this->m_animationTime = 0.0f;
+    std::vector<double> frameTimes;
 
     for (const auto& cur : this->getTexture ()->getFrames ()) {
-	this->m_animationTime += cur->frametime;
+	frameTimes.push_back (cur->frametime);
     }
+
+    // the clock animated textures always ran by; the driver outlives every scene
+    this->m_textureAnimation
+	= std::make_shared<TextureAnimation> (std::move (frameTimes), [&driver = this->getContext ().getDriver ()] {
+	      return static_cast<double> (driver.getRenderTime ());
+	  });
 }
 
 std::shared_ptr<const TextureProvider> CRenderable::getTexture () const { return this->m_texture; }
 
-double CRenderable::getAnimationTime () const { return this->m_animationTime; }
+const std::shared_ptr<TextureAnimation>& CRenderable::getTextureAnimation () const { return this->m_textureAnimation; }

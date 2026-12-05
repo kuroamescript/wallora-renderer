@@ -2,6 +2,7 @@
 #include "WallpaperEngine/Render/CObject.h"
 #include "WallpaperEngine/Render/FBOProvider.h"
 #include "WallpaperEngine/Render/Objects/Effects/CPass.h"
+#include "WallpaperEngine/Render/TextureAnimation.h"
 #include "WallpaperEngine/Render/Wallpapers/CScene.h"
 
 #include "WallpaperEngine/Render/Shaders/Shader.h"
@@ -18,7 +19,8 @@ public:
 
     [[nodiscard]] std::shared_ptr<const TextureProvider> getTexture () const;
 
-    [[nodiscard]] double getAnimationTime () const;
+    /** @return Which frame of an animated texture shows; nothing before setup () */
+    [[nodiscard]] const std::shared_ptr<TextureAnimation>& getTextureAnimation () const;
 
     void setup () override;
 
@@ -32,7 +34,7 @@ public:
 protected:
     void detectTexture ();
 
-    double m_animationTime = 0.0;
+    std::shared_ptr<TextureAnimation> m_textureAnimation = nullptr;
 
     std::shared_ptr<const TextureProvider> m_texture = nullptr;
     const Material& m_material;

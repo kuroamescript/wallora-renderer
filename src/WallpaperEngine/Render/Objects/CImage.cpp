@@ -183,6 +183,9 @@ CImage::CImage (Wallpapers::CScene& scene, const Image& image) :
 	size = this->m_puppetSize;
     }
     this->m_size = size;
+    // the image's size before scaling, scripts fit other layers to it
+    this->m_sizeProperty.update (size, DynamicValue::UpdateSource::Initialization);
+    this->registerProperty ("size", this->m_sizeProperty);
 
     glm::vec2 scaledSize = size * glm::vec2 (scale);
 
