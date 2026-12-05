@@ -292,8 +292,15 @@ ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& media
 
     this->m_unregisterAlbumArtUpdateCallback
 	= mediaSource.addAlbumArtListener ([this] (const Media::MediaSource::MediaInfo& info) {
-	      this->m_coverColors = this->readCoverColors ();
-	      this->notifyMediaUpdate (info, true);
+	      // players announce the cover again on other changes (an album title, Chromium before it wrote the new
+	      // picture): the thumbnail event goes out when the colours change
+	      // shortcut: two covers with exactly the same five colours count as one, until a script must tell them
+	      // apart
+	      auto colors = this->readCoverColors ();
+	      const bool changed = colors != this->m_coverColors;
+
+	      this->m_coverColors = std::move (colors);
+	      this->notifyMediaUpdate (info, changed);
 	  });
 
     this->m_runtime = JS_NewRuntime ();

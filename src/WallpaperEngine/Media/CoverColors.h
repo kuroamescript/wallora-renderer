@@ -17,6 +17,8 @@ struct CoverColors {
     glm::vec3 text;
     /** Black or white, whichever stands out more from primary */
     glm::vec3 highContrast;
+
+    bool operator== (const CoverColors&) const = default;
 };
 
 /**
