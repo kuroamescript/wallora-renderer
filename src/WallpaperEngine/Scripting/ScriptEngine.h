@@ -18,6 +18,7 @@
 
 #include "WallpaperEngine/Data/Model/DynamicValue.h"
 #include "WallpaperEngine/Data/Model/Types.h"
+#include "WallpaperEngine/Media/CoverColors.h"
 #include "WallpaperEngine/Media/MediaSource.h"
 #include "WallpaperEngine/Render/TextureAnimation.h"
 
@@ -209,6 +210,11 @@ private:
     bool runModuleFunction (LoadedModule& module, const char* name);
     /** Runs the module's init, undoing what it changed on its layer if it fails */
     void runInit (LoadedModule& module);
+    /** The colours of the cover $mediaThumbnail shows, read the way AlbumTexture reads it */
+    std::optional<Media::CoverColors> readCoverColors () const;
+
+    /** The colours of the current cover, nothing while there is none or it cannot be read */
+    std::optional<Media::CoverColors> m_coverColors = std::nullopt;
 
     ScriptLayerHandle m_nextLayerId = 1;
     bool m_layerRegistryReady = false;

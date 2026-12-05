@@ -364,6 +364,8 @@ set(COMMON_SOURCES
     src/WallpaperEngine/Media/MediaSource.cpp
     src/WallpaperEngine/Media/DBusMediaSource.h
     src/WallpaperEngine/Media/DBusMediaSource.cpp
+    src/WallpaperEngine/Media/CoverColors.h
+    src/WallpaperEngine/Media/CoverColors.cpp
 
     src/WallpaperEngine/Render/Shaders/Variables/ShaderVariable.h
     src/WallpaperEngine/Render/Shaders/Variables/ShaderVariable.cpp
@@ -565,6 +567,7 @@ if(BUILD_TESTING)
 
         src/WallpaperEngine/Testing/Cases/AudioStream.cpp
         src/WallpaperEngine/Testing/Cases/ColorBuilder.cpp
+        src/WallpaperEngine/Testing/Cases/CoverColors.cpp
         src/WallpaperEngine/Testing/Cases/DynamicValueParser.cpp
         src/WallpaperEngine/Testing/Cases/Example.cpp
         src/WallpaperEngine/Testing/Cases/KeyframeAnimation.cpp

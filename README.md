@@ -65,6 +65,9 @@
 >   in the order the scene lists their layers instead of sorted by name: a script that reads what another one sets
 >   up in its `init ()` failed. Media events run as their own layer's script, report their errors and carry
 >   `textColor`.
+> - `mediaThumbnailChanged` carries the album cover's colours (its most common one, two that differ from it, a
+>   text colour readable on it, black or white) instead of fixed greys. `hasThumbnail` is true only for a cover the
+>   renderer can read, a local `file://` image.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

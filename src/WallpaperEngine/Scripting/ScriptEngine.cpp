@@ -5,6 +5,7 @@
 #include "ScriptableObject.h"
 #include "TextureAnimation.h"
 #include "VideoTexture.h"
+#include "WallpaperEngine/Assets/AssetLoadException.h"
 #include "WallpaperEngine/Audio/AudioContext.h"
 #include "WallpaperEngine/Audio/Drivers/Recorders/PlaybackRecorder.h"
 #include "WallpaperEngine/Data/Model/KeyframeAnimation.h"
@@ -266,6 +267,8 @@ std::shared_ptr<Render::TextureAnimation> ScriptEngine::getPropertyAnimation (Dy
 
 ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& mediaSource) :
     m_scene (scene), m_mediaSource (mediaSource) {
+    // a song that was playing before the scene loaded sends no cover event until its cover changes
+    this->m_coverColors = this->readCoverColors ();
     this->m_unregisterMediaUpdateCallback
 	= mediaSource.addMetadataListener ([this] (const Media::MediaSource::MediaInfo& info) {
 	      this->notifyMediaUpdate (info);
@@ -273,6 +276,7 @@ ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& media
 
     this->m_unregisterAlbumArtUpdateCallback
 	= mediaSource.addAlbumArtListener ([this] (const Media::MediaSource::MediaInfo& info) {
+	      this->m_coverColors = this->readCoverColors ();
 	      // TODO: SEPARATE THESE INTO THEIR OWN UPDATES SO JS ONLY RECEIVES THE MEANINGFUL UPDATES
 	      this->notifyMediaUpdate (info);
 	  });
@@ -869,16 +873,38 @@ void ScriptEngine::tick () {
     }
 }
 
+std::optional<Media::CoverColors> ScriptEngine::readCoverColors () const {
+    for (const auto& project : this->m_scene.getContext ().getApp ().getBackgrounds () | std::views::values) {
+	try {
+	    if (auto colors = Media::coverColors (*project->assetLocator->read ("$mediaThumbnail"))) {
+		return colors;
+	    }
+	} catch (Assets::AssetLoadException&) {
+	    // no cover right now, or one that is not a local file
+	}
+    }
+
+    return std::nullopt;
+}
+
 void ScriptEngine::notifyMediaUpdate (const Media::MediaSource::MediaInfo& media) {
     JSContext* ctx = this->m_context;
 
-    // TODO: PROCESS THESE COLORS INSTEAD OF HARDCODING THEM
-    JSValue primaryColor = this->newVector ({ 0.12f, 0.12f, 0.12f });
-    JSValue secondaryColor = this->newVector ({ 0.0f, 0.0f, 0.0f });
-    JSValue tertiaryColor = this->newVector ({ 0.25f, 0.25f, 0.25f });
-    JSValue highContrastColor = this->newVector ({ 1.0f, 1.0f, 1.0f });
-    // readable on the dark primary colour, as Wallpaper Engine promises
-    JSValue textColor = this->newVector ({ 1.0f, 1.0f, 1.0f });
+    // without a cover: dark greys, with white readable on them
+    const auto colors = this->m_coverColors.value_or (
+	Media::CoverColors {
+	    .primary = glm::vec3 (0.12f),
+	    .secondary = glm::vec3 (0.0f),
+	    .tertiary = glm::vec3 (0.25f),
+	    .text = glm::vec3 (1.0f),
+	    .highContrast = glm::vec3 (1.0f),
+	}
+    );
+    JSValue primaryColor = this->newVector (colors.primary);
+    JSValue secondaryColor = this->newVector (colors.secondary);
+    JSValue tertiaryColor = this->newVector (colors.tertiary);
+    JSValue highContrastColor = this->newVector (colors.highContrast);
+    JSValue textColor = this->newVector (colors.text);
 
     JSValue propertiesEvent = JS_NewObject (ctx);
 
@@ -898,7 +924,7 @@ void ScriptEngine::notifyMediaUpdate (const Media::MediaSource::MediaInfo& media
 
     JSValue mediaThumbnailEvent = JS_NewObject (ctx);
 
-    JS_SetPropertyStr (ctx, mediaThumbnailEvent, "hasThumbnail", JS_NewBool (ctx, media.url.has_value ()));
+    JS_SetPropertyStr (ctx, mediaThumbnailEvent, "hasThumbnail", JS_NewBool (ctx, this->m_coverColors.has_value ()));
     JS_SetPropertyStr (ctx, mediaThumbnailEvent, "primaryColor", primaryColor);
     JS_SetPropertyStr (ctx, mediaThumbnailEvent, "secondaryColor", secondaryColor);
     JS_SetPropertyStr (ctx, mediaThumbnailEvent, "tertiaryColor", tertiaryColor);
