@@ -137,12 +137,16 @@ public:
 };
 
 struct SoundData {
-    /** Playback mode, loop, */
-    // TODO: WRITE AN ENUM FOR THIS
+    /** How the files play: "loop" one after another over and over, "random" with pauses, "single" once */
     std::optional<std::string> playbackmode;
     /** Waits for a script to play it */
     bool startsilent;
     std::vector<std::string> sounds;
+    /** 0 (silent) to 2 (twice as loud), often a user property such as a music volume slider */
+    UserSettingUniquePtr volume;
+    /** The pause between two files in "random" mode, in seconds */
+    float mintime;
+    float maxtime;
 };
 
 class Sound : public Object, public SoundData {

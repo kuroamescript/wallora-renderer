@@ -503,6 +503,10 @@ bool AudioStream::isPlaying () const {
     return this->m_playing && (this->m_restart || !(this->m_ended && this->isQueueEmpty ()));
 }
 
+void AudioStream::setVolume (const float volume) { this->m_volume = volume; }
+
+float AudioStream::getVolume () const { return this->m_volume; }
+
 int AudioStream::resampleAudio (uint8_t* out_buf, const int out_size) {
     int out_linesize = 0;
     int ret;

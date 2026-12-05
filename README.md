@@ -57,6 +57,10 @@
 > - Audio fixes: mono files no longer overflow the resampling buffer, streams no longer share one decoder
 >   position, the last packet of a sound is played, and the audio thread never waits for a file to be read.
 >   Removing a sound waits until the mixer is done with it and frees its buffers.
+> - Sound layers play their files one at a time: `loop` one after another over and over, `random` another one after
+>   a pause of `mintime` to `maxtime` seconds, `single` once in order (before, all files of a layer played at the
+>   same time, and `random` played only once). A layer's volume is applied, also when a setting such as a music
+>   volume slider controls it (it was ignored).
 > - A freed sound closes its file and frees its reader: every sound left an open file or memory behind.
 > - Native script functions no longer take `this` on trust: calling one with another object as `this` corrupted
 >   memory.

@@ -178,3 +178,12 @@ TEST_CASE ("Sounds read from a file give the file back") {
 
     std::filesystem::remove (path);
 }
+
+TEST_CASE ("A layer's volume scales the overall volume") {
+    CHECK (SDLAudioDriver::mixVolume (128, 1.0f) == 128);
+    CHECK (SDLAudioDriver::mixVolume (128, 0.5f) == 64);
+    // Wallpaper Engine layers go up to twice as loud
+    CHECK (SDLAudioDriver::mixVolume (15, 2.0f) == 30);
+    CHECK (SDLAudioDriver::mixVolume (100, 2.0f) == SDL_MIX_MAXVOLUME);
+    CHECK (SDLAudioDriver::mixVolume (128, 0.0f) == 0);
+}

@@ -74,7 +74,7 @@ ObjectUniquePtr ObjectParser::parse (const JSON& it, const Project& project) {
     if (imageIt != it.end () && imageIt->is_string ()) {
 	return parseImage (it, project, std::move (basedata), *imageIt);
     } else if (soundIt != it.end () && soundIt->is_array ()) {
-	return parseSound (it, std::move (basedata));
+	return parseSound (it, project, std::move (basedata));
     } else if (hasParticle) {
 	return parseParticle (it, project, std::move (basedata));
     } else if (textIt != it.end ()) {
@@ -129,7 +129,7 @@ LightUniquePtr ObjectParser::parseLight (const JSON& it, const Project& project,
     );
 }
 
-SoundUniquePtr ObjectParser::parseSound (const JSON& it, ObjectData base) {
+SoundUniquePtr ObjectParser::parseSound (const JSON& it, const Project& project, ObjectData base) {
     const auto soundIt = it.require ("sound", "Object must have a sound");
     std::vector<std::string> sounds = {};
 
@@ -143,6 +143,9 @@ SoundUniquePtr ObjectParser::parseSound (const JSON& it, ObjectData base) {
 	    .playbackmode = it.optional<std::string> ("playbackmode"),
 	    .startsilent = it.optional ("startsilent", false),
 	    .sounds = sounds,
+	    .volume = it.user ("volume", project.properties, 1.0f),
+	    .mintime = it.optional ("mintime", 1.0f),
+	    .maxtime = it.optional ("maxtime", 5.0f),
 	}
     );
 }

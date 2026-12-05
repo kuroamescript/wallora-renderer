@@ -54,6 +54,13 @@ public:
 
     [[nodiscard]] SDL_mutex* getStreamMutex () const;
 
+    /**
+     * @param volume The overall volume (0-128)
+     * @param streamVolume The stream's own volume (0-2)
+     * @return The volume SDL mixes the stream with (0-128)
+     */
+    [[nodiscard]] static int mixVolume (int volume, float streamVolume);
+
 private:
     /** The mutex lock used to access the stream list mutex */
     SDL_mutex* m_streamListMutex;

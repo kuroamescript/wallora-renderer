@@ -351,6 +351,8 @@ set(COMMON_SOURCES
     src/WallpaperEngine/Audio/AudioContext.h
     src/WallpaperEngine/Audio/AudioStream.cpp
     src/WallpaperEngine/Audio/AudioStream.h
+    src/WallpaperEngine/Audio/SoundPlaylist.cpp
+    src/WallpaperEngine/Audio/SoundPlaylist.h
 
     src/WallpaperEngine/Input/InputContext.cpp
     src/WallpaperEngine/Input/InputContext.h
@@ -571,6 +573,7 @@ if(BUILD_TESTING)
         src/WallpaperEngine/Testing/Cases/NoiseUtils.cpp
         src/WallpaperEngine/Testing/Cases/PropertyParser.cpp
         src/WallpaperEngine/Testing/Cases/ScriptVectors.cpp
+        src/WallpaperEngine/Testing/Cases/SoundPlaylist.cpp
         src/WallpaperEngine/Testing/Cases/PulseAudioPlayingDetector.cpp)
 endif()
 

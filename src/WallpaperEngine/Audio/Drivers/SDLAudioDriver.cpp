@@ -1,4 +1,8 @@
 #include "SDLAudioDriver.h"
+
+#include <algorithm>
+#include <cmath>
+
 #include "WallpaperEngine/Logging/Log.h"
 
 #define SDL_AUDIO_BUFFER_SIZE 4096
@@ -41,6 +45,10 @@ void audio_callback (void* userdata, uint8_t* streamData, int length) {
 	    continue;
 	}
 
+	const int volume = SDLAudioDriver::mixVolume (
+	    driver->getApplicationContext ().state.audio.volume, buffer->stream->getVolume ()
+	);
+
 	while (streamLength > 0 && driver->getApplicationContext ().state.general.keepRunning) {
 	    if (buffer->audio_buf_index >= buffer->audio_buf_size) {
 		// get more data to fill the buffer
@@ -70,8 +78,7 @@ void audio_callback (void* userdata, uint8_t* streamData, int length) {
 
 	    // mix the audio
 	    SDL_MixAudioFormat (
-		streamDataPointer, &buffer->audio_buf[buffer->audio_buf_index], driver->getSpec ().format, len1,
-		driver->getApplicationContext ().state.audio.volume
+		streamDataPointer, &buffer->audio_buf[buffer->audio_buf_index], driver->getSpec ().format, len1, volume
 	    );
 
 	    streamLength -= len1;
@@ -192,3 +199,7 @@ int SDLAudioDriver::getChannels () const { return this->m_audioSpec.channels; }
 const SDL_AudioSpec& SDLAudioDriver::getSpec () const { return this->m_audioSpec; }
 
 SDL_mutex* SDLAudioDriver::getStreamMutex () const { return this->m_streamListMutex; }
+
+int SDLAudioDriver::mixVolume (const int volume, const float streamVolume) {
+    return std::clamp (static_cast<int> (std::lround (volume * streamVolume)), 0, SDL_MIX_MAXVOLUME);
+}

@@ -96,6 +96,15 @@ public:
      */
     [[nodiscard]] bool isPlaying () const;
     /**
+     * @param volume The stream's own volume (a sound layer's): 0 is silent, 1 as recorded, 2 twice as loud; the mixer
+     * scales the overall volume with it
+     */
+    void setVolume (float volume);
+    /**
+     * @return The stream's own volume
+     */
+    [[nodiscard]] float getVolume () const;
+    /**
      * @return The file data buffer
      */
     [[nodiscard]] ReadStreamSharedPtr& getBuffer ();
@@ -201,6 +210,8 @@ private:
     std::atomic<bool> m_ended = false;
     /** The read thread sought: the audio thread resets the decoder before it decodes the next packet */
     std::atomic<bool> m_flushDecoder = false;
+    /** Set by the sound layer, read by the audio thread */
+    std::atomic<float> m_volume = 1.0f;
     /** File data pointer */
     ReadStreamSharedPtr m_buffer = nullptr;
 
