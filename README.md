@@ -79,6 +79,8 @@
 >   `linux-wallpaperengine`.
 > - Colours written as whole numbers up to 1 (`"1 1 1"`, as Wallpaper Engine stores white) are read as fractions
 >   instead of 0-255, so they no longer turn nearly black; `#rrggbb` and `#rrggbbaa` colours parse correctly.
+> - Text with spaces in it stays text: a text layer's words ("Artist: …") and a script setting that names a layer
+>   ("Media Left") were read as a vector, so the layer showed nothing and the script got a vector instead of a name.
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.
 > - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
 >   problems affect how many of them.

@@ -5,11 +5,30 @@
 #include "WallpaperEngine/Data/Model/KeyframeAnimation.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <sstream>
 
 using namespace WallpaperEngine::Data::Parsers;
 using WallpaperEngine::Data::Model::KeyframeAnimation;
 
 namespace {
+/** If every word is a number: "0.5 -1 2" is a vector, "Media Left" a layer's name and "Now playing" a text */
+bool numbersOnly (const std::string& text) {
+    std::istringstream words (text);
+    std::string word;
+
+    while (words >> word) {
+	char* end = nullptr;
+	std::strtof (word.c_str (), &end);
+
+	if (end != word.c_str () + word.size ()) {
+	    return false;
+	}
+    }
+
+    return true;
+}
+
 // Workshop files leave fields out or set them to null, so every field is checked before it is read
 float number (const json& data, const char* key, const float fallback) {
     const auto it = data.find (key);
@@ -125,6 +144,10 @@ DynamicValueUniquePtr DynamicValueParser::parse (const json& data, const Propert
 		} catch (const std::exception&) {
 		    value->update (str, DynamicValue::UpdateSource::Initialization);
 		}
+	    } else if (!numbersOnly (str)) {
+		// shortcut: a text layer showing only numbers ("12 30") still reads as a vector and stays empty, until
+		// the parser learns which fields are text
+		value->update (str, DynamicValue::UpdateSource::Initialization);
 	    } else if (size == 2) {
 		value->update (static_cast<glm::vec2> (valueIt), DynamicValue::UpdateSource::Initialization);
 	    } else if (size == 3) {
