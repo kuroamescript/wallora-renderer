@@ -4,6 +4,7 @@
 #include "WallpaperEngine/Logging/Log.h"
 #include "WallpaperEngine/Render/Wallpapers/CScene.h"
 
+#include <algorithm>
 #include <cstring>
 
 using namespace WallpaperEngine::Scripting;
@@ -72,7 +73,7 @@ JSValue engine_stop_timeout (
 
 JSValue engine_set_interval (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv, int magic) {
     if (argc < 1) {
-	return JS_EXCEPTION;
+	return JS_ThrowTypeError (ctx, "setInterval: no function");
     }
 
     int delay = 0;
@@ -84,16 +85,17 @@ JSValue engine_set_interval (JSContext* ctx, JSValueConst this_val, int argc, JS
     JSValue function = argv[0];
 
     if (!JS_IsFunction (ctx, function)) {
-	return JS_EXCEPTION;
+	return JS_ThrowTypeError (ctx, "setInterval: not a function");
     }
 
     const auto it = engineInstances.find (magic);
 
     if (it == engineInstances.end ()) {
-	return JS_EXCEPTION;
+	return JS_ThrowInternalError (ctx, "setInterval: the wallpaper is gone");
     }
 
-    int id = it->second.reserveNextIntervalId (function, delay);
+    // a negative delay would wrap around to one that never comes
+    int id = it->second.reserveNextIntervalId (function, std::max (delay, 0));
 
     JSValue args[] = { JS_NewInt32 (ctx, id) };
 
@@ -102,7 +104,7 @@ JSValue engine_set_interval (JSContext* ctx, JSValueConst this_val, int argc, JS
 
 JSValue engine_set_timeout (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv, int magic) {
     if (argc < 1) {
-	return JS_EXCEPTION;
+	return JS_ThrowTypeError (ctx, "setTimeout: no function");
     }
 
     int delay = 0;
@@ -114,16 +116,17 @@ JSValue engine_set_timeout (JSContext* ctx, JSValueConst this_val, int argc, JSV
     JSValue function = argv[0];
 
     if (!JS_IsFunction (ctx, function)) {
-	return JS_EXCEPTION;
+	return JS_ThrowTypeError (ctx, "setTimeout: not a function");
     }
 
     const auto it = engineInstances.find (magic);
 
     if (it == engineInstances.end ()) {
-	return JS_EXCEPTION;
+	return JS_ThrowInternalError (ctx, "setTimeout: the wallpaper is gone");
     }
 
-    int id = it->second.reserveNextTimeoutId (function, delay);
+    // a negative delay would wrap around to one that never comes
+    int id = it->second.reserveNextTimeoutId (function, std::max (delay, 0));
 
     JSValue args[] = { JS_NewInt32 (ctx, id) };
 
@@ -154,6 +157,8 @@ JSValue engine_is_running_in_editor (JSContext* ctx, JSValueConst this_val, int 
 
 EngineObject::EngineObject (ScriptEngine& engine, Render::Wallpapers::CScene& scene) :
     m_scene (scene), m_engine (engine), m_instanceId (++EngineInstanceId), m_classId (0) {
+    // setTimeout and setInterval find their engine here by the id they carry
+    engineInstances.emplace (this->m_instanceId, *this);
     this->m_definition = { .class_name = "IEngine" };
     JS_NewClassID (this->m_engine.getRuntime (), &this->m_classId);
     JS_NewClass (this->m_engine.getRuntime (), this->m_classId, &this->m_definition);

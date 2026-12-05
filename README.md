@@ -51,6 +51,8 @@
 >   scale and hide them, and a group's own property scripts run.
 > - `thisLayer.getVideoTexture ()` controls a layer's video: `play`, `pause`, `stop`, `isPlaying`,
 >   `getCurrentTime`, `setCurrentTime`, `duration` and `rate` (intro clips, videos started by a click).
+> - `engine.setTimeout` and `engine.setInterval` work: the engine never registered itself, so every call failed
+>   and stopped the script that made it.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.
