@@ -95,6 +95,8 @@
 >   went on to the next file.
 > - A repeating sound that has nothing to play, or whose file cannot seek back (`.m4a`), ends instead of reading its
 >   end over and over on a whole CPU core.
+> - Seeking outside a file read from a package fails as it does in a file: a broken sound or model that asked for a
+>   place past the end made the next read copy a negative size and crash.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

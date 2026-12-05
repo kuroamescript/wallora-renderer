@@ -12,13 +12,14 @@ struct MemoryStream : std::istream, private std::streambuf {
 
     std::streambuf::pos_type
     seekoff (std::streambuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which) override {
-	if (dir == std::ios_base::cur) {
-	    gbump (off);
-	} else if (dir == std::ios_base::end) {
-	    setg (eback (), egptr () + off, egptr ());
-	} else if (dir == std::ios_base::beg) {
-	    setg (eback (), eback () + off, egptr ());
+	char* from = dir == std::ios_base::cur ? gptr () : dir == std::ios_base::end ? egptr () : eback ();
+
+	// a place outside the buffer fails, as in a string stream: a read past the end copied a negative size
+	if (off < eback () - from || off > egptr () - from) {
+	    return std::streambuf::pos_type (std::streambuf::off_type (-1));
 	}
+
+	setg (eback (), from + off, egptr ());
 	return gptr () - eback ();
     }
 
