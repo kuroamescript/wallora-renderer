@@ -412,6 +412,15 @@ void AudioStream::readPackets () {
 
 	ret = av_read_frame (this->m_formatContext, packet);
 
+	// a broken file ends where it breaks: the read thread stopping left the sound playing for good, and its layer
+	// never went on to the next file
+	if (ret < 0 && ret != AVERROR_EOF) {
+	    sLog.error ("A sound file cannot be read on, it ends here");
+	    this->m_ended = true;
+	    ret = 0;
+	    continue;
+	}
+
 	if (ret == AVERROR_EOF) {
 	    if (this->isRepeat ()) {
 		this->seekToStart ();

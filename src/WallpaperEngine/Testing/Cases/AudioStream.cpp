@@ -68,6 +68,13 @@ std::string wav () {
     return out.str ();
 }
 
+/** Gives its bytes, then fails to read on instead of reaching the end, as a broken file does */
+struct BreakingStream final : std::istream, private std::stringbuf {
+    explicit BreakingStream (const std::string& data) : std::istream (this), std::stringbuf (data) { }
+
+    std::stringbuf::int_type underflow () override { throw std::ios_base::failure ("read error"); }
+};
+
 /** Decodes like the audio thread while the stream plays; @return the bytes it decoded */
 size_t playToEnd (AudioStream& stream) {
     static uint8_t buffer[192000];
@@ -177,6 +184,25 @@ TEST_CASE ("Sounds read from a file give the file back") {
     CHECK (openFiles () == before);
 
     std::filesystem::remove (path);
+}
+
+TEST_CASE ("A sound that breaks off ends, also a repeating one") {
+    ApplicationContext context (1, const_cast<char**> (streamArgv));
+    context.state.general.keepRunning = true;
+    FullScreenDetector fullscreen (context);
+    AudioPlayingDetector detector (context, fullscreen);
+    PlaybackRecorder recorder;
+    SilentDriver driver (context, detector, recorder);
+    AudioContext audio (driver);
+
+    for (const bool repeat : { false, true }) {
+	AudioStream stream (audio, std::make_shared<BreakingStream> (wav ()));
+	stream.setRepeat (repeat);
+
+	CHECK (playToEnd (stream) > 0);
+	// still playing, its sound layer would never go on to its next file
+	CHECK_FALSE (stream.isPlaying ());
+    }
 }
 
 TEST_CASE ("A layer's volume scales the overall volume") {
