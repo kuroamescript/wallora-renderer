@@ -81,3 +81,27 @@ TEST_CASE ("Parsed animations move their value every frame") {
     DynamicValue::advanceAnimations (12.0f);
     CHECK (value->getFloat () == Approx (0.0f));
 }
+
+TEST_CASE ("A clock takes over a named timeline animation") {
+    const JSON data = JSON::parse (R"({
+	"value": 0,
+	"animation": {
+	    "c0": [ { "frame": 0, "value": 0 }, { "frame": 30, "value": 1 } ],
+	    "options": { "fps": 30, "length": 30, "mode": "single", "name": "opacity" }
+	}
+    })");
+
+    const auto value = DynamicValueParser::parse (data, {}, false);
+    float seconds = 0.25f;
+
+    REQUIRE (value->getAnimation () != nullptr);
+    CHECK (value->getAnimation ()->name == "opacity");
+
+    // the render time no longer matters, the clock says where the animation is
+    value->setAnimationClock ([&seconds] { return seconds; });
+    DynamicValue::advanceAnimations (50.0f);
+    CHECK (value->getFloat () == Approx (0.25f).margin (1e-4));
+    seconds = 0.75f;
+    DynamicValue::advanceAnimations (50.1f);
+    CHECK (value->getFloat () == Approx (0.75f).margin (1e-4));
+}

@@ -144,6 +144,14 @@ public:
      * @param animation
      */
     void setAnimation (std::shared_ptr<const KeyframeAnimation> animation);
+    /** @return The timeline animation playing on this value, or nullptr */
+    [[nodiscard]] const std::shared_ptr<const KeyframeAnimation>& getAnimation () const;
+    /**
+     * Hands the animation's timing to something else, such as a script that plays, pauses or picks a frame
+     *
+     * @param clock Seconds into the animation; without a clock it follows the render time
+     */
+    void setAnimationClock (std::function<float ()> clock);
     /**
      * Moves every animated value to the given time, once per frame
      *
@@ -177,5 +185,6 @@ private:
     std::shared_ptr<const KeyframeAnimation> m_animation = nullptr;
     /** Render time of the first frame this value was animated in */
     std::optional<float> m_animationStart = std::nullopt;
+    std::function<float ()> m_animationClock = nullptr;
 };
 }

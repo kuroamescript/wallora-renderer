@@ -2,6 +2,7 @@
 
 #include <array>
 #include <glm/vec4.hpp>
+#include <string>
 #include <vector>
 
 namespace WallpaperEngine::Data::Model {
@@ -37,6 +38,8 @@ struct KeyframeAnimation {
     Mode mode = Mode::Single;
     /** In loop mode, the last key also blends into the first one */
     bool wrapLoop = false;
+    /** What scripts call the animation (thisLayer.getAnimation ("opacity")) */
+    std::string name;
 
     /**
      * @param seconds Time since the animation started

@@ -7,6 +7,7 @@
 #include "VideoTexture.h"
 #include "WallpaperEngine/Audio/AudioContext.h"
 #include "WallpaperEngine/Audio/Drivers/Recorders/PlaybackRecorder.h"
+#include "WallpaperEngine/Data/Model/KeyframeAnimation.h"
 #include "WallpaperEngine/Data/Utils/ScopeGuard.h"
 #include "WallpaperEngine/Logging/Log.h"
 #include "WallpaperEngine/Render/CObject.h"
@@ -242,6 +243,25 @@ static void jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source)
 
 void ScriptEngine::jsToDynamic (JSValue value, DynamicValue& target) const {
     jsToDynamicValue (this->m_context, value, target);
+}
+
+std::shared_ptr<Render::TextureAnimation> ScriptEngine::getPropertyAnimation (DynamicValue& value) {
+    if (const auto known = this->m_propertyAnimations.find (&value); known != this->m_propertyAnimations.end ()) {
+	return known->second;
+    }
+
+    const auto& animation = *value.getAnimation ();
+    // every frame of the timeline shows for one frame of its frame rate
+    // shortcut: getFrame () wraps around as in a loop, also in single and mirror mode, until a script needs those
+    const auto frames = static_cast<size_t> (std::max (1.0f, std::round (animation.length)));
+    auto playback = std::make_shared<Render::TextureAnimation> (
+	std::vector<double> (frames, 1.0 / animation.fps),
+	[&driver = this->m_scene.getContext ().getDriver ()] { return static_cast<double> (driver.getRenderTime ()); }
+    );
+
+    // the property follows the script's playback from now on, single and mirror mode run on from its time
+    value.setAnimationClock ([playback] { return static_cast<float> (playback->elapsed ()); });
+    return this->m_propertyAnimations.emplace (&value, std::move (playback)).first->second;
 }
 
 ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& mediaSource) :

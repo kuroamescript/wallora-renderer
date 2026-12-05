@@ -19,6 +19,7 @@
 #include "WallpaperEngine/Data/Model/DynamicValue.h"
 #include "WallpaperEngine/Data/Model/Types.h"
 #include "WallpaperEngine/Media/MediaSource.h"
+#include "WallpaperEngine/Render/TextureAnimation.h"
 
 namespace WallpaperEngine::Media {
 class MediaSource;
@@ -79,6 +80,13 @@ public:
     JSValue newMatrix (const glm::mat4& value) const;
     /** Stores a script's value (number, boolean, string or vector) in a property */
     void jsToDynamic (JSValue value, DynamicValue& target) const;
+    /**
+     * The playback of a property's timeline animation (thisLayer.getAnimation ()), made once per property: a script
+     * that plays it in one call and picks a frame in the next drives the same animation
+     *
+     * @param value A property with a timeline animation
+     */
+    std::shared_ptr<Render::TextureAnimation> getPropertyAnimation (DynamicValue& value);
     /** The one script object of a layer, so what a script adds to it stays; owned by the engine */
     JSValue getLayer (ScriptableObject& object);
     /** Logs what a script reports, each distinct message once: a script failing every frame would flood the log */
@@ -188,6 +196,7 @@ private:
      * earlier layer's init () set up (shared.size = ...), the keys sort differently ("color_275" before "scale_267")
      */
     std::vector<LoadedModule*> m_moduleOrder = {};
+    std::map<const DynamicValue*, std::shared_ptr<Render::TextureAnimation>> m_propertyAnimations = {};
     /** One thisLayer object per layer, so properties a script adds to it survive between frames */
     std::map<const ScriptableObject*, JSValue> m_layerObjects = {};
     std::unordered_set<std::string> m_loggedMessages = {};

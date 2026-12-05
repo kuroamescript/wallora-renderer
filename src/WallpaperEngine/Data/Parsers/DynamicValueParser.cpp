@@ -99,6 +99,10 @@ std::shared_ptr<const KeyframeAnimation> parseAnimation (const json& data) {
 	    : modeName == "mirror"        ? KeyframeAnimation::Mode::Mirror
 					  : KeyframeAnimation::Mode::Single;
 	result->wrapLoop = wrapLoop != options->end () && wrapLoop->is_boolean () && wrapLoop->get<bool> ();
+
+	if (const auto name = options->find ("name"); name != options->end () && name->is_string ()) {
+	    result->name = name->get<std::string> ();
+	}
     }
 
     return result;

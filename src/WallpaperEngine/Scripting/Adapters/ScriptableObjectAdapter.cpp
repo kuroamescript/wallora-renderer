@@ -1,9 +1,11 @@
 #include "ScriptableObjectAdapter.h"
 
+#include <ranges>
 #include <utility>
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "WallpaperEngine/Data/Model/KeyframeAnimation.h"
 #include "WallpaperEngine/Data/Utils/ScopeGuard.h"
 #include "WallpaperEngine/Render/Objects/CImage.h"
 #include "WallpaperEngine/Render/Objects/CSound.h"
@@ -162,6 +164,44 @@ JSValue scriptableobject_get_texture_animation (JSContext* ctx, JSValueConst thi
     return WallpaperEngine::Scripting::newTextureAnimation (ctx, image->getTextureAnimation ());
 }
 
+/** thisLayer.getAnimation (name): plays, pauses or picks a frame of one of the layer's timeline animations */
+JSValue scriptableobject_get_animation (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    auto& engine = WallpaperEngine::Scripting::engineOf (ctx);
+    const auto* object = engine.getAdapters ().object->toObject (this_val);
+
+    if (object == nullptr) {
+	return JS_ThrowTypeError (ctx, "getAnimation: not a layer");
+    }
+
+    const char* name = argc > 0 && JS_IsString (argv[0]) ? JS_ToCString (ctx, argv[0]) : nullptr;
+
+    if (name == nullptr) {
+	return JS_NULL;
+    }
+
+    ScopeGuard guard ([ctx, name] { JS_FreeCString (ctx, name); });
+
+    for (const auto& entry : object->getProperties () | std::views::values) {
+	const auto& animation = entry.value.getAnimation ();
+
+	if (animation == nullptr || animation->name != name) {
+	    continue;
+	}
+
+	const JSValue result
+	    = WallpaperEngine::Scripting::newTextureAnimation (ctx, engine.getPropertyAnimation (entry.value));
+
+	if (!JS_IsException (result)) {
+	    JS_DefinePropertyValueStr (ctx, result, "fps", JS_NewFloat64 (ctx, animation->fps), JS_PROP_ENUMERABLE);
+	    JS_DefinePropertyValueStr (ctx, result, "name", JS_NewString (ctx, name), JS_PROP_ENUMERABLE);
+	}
+
+	return result;
+    }
+
+    return JS_NULL;
+}
+
 /** thisLayer.getTransformMatrix (): where the layer sits in the scene, moved, turned and scaled with its parents */
 JSValue scriptableobject_get_transform_matrix (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
     const auto& engine = WallpaperEngine::Scripting::engineOf (ctx);
@@ -214,6 +254,7 @@ const JSCFunctionListEntry layerMethods[] = {
     JS_CFUNC_DEF ("getVideoTexture", 0, scriptableobject_get_video_texture),
     JS_CFUNC_DEF ("getTextureAnimation", 0, scriptableobject_get_texture_animation),
     JS_CFUNC_DEF ("getTransformMatrix", 0, scriptableobject_get_transform_matrix),
+    JS_CFUNC_DEF ("getAnimation", 1, scriptableobject_get_animation),
     JS_CFUNC_MAGIC_DEF ("play", 0, scriptableobject_set_playing, 1),
     JS_CFUNC_MAGIC_DEF ("stop", 0, scriptableobject_set_playing, 0),
     JS_CFUNC_DEF ("isPlaying", 0, scriptableobject_is_playing),

@@ -326,6 +326,10 @@ void DynamicValue::setAnimation (std::shared_ptr<const KeyframeAnimation> animat
     }
 }
 
+const std::shared_ptr<const KeyframeAnimation>& DynamicValue::getAnimation () const { return this->m_animation; }
+
+void DynamicValue::setAnimationClock (std::function<float ()> clock) { this->m_animationClock = std::move (clock); }
+
 void DynamicValue::advanceAnimations (const float seconds) {
     for (auto* value : animatedValues ()) {
 	value->applyAnimation (seconds);
@@ -337,7 +341,8 @@ void DynamicValue::applyAnimation (const float seconds) {
 	this->m_animationStart = seconds;
     }
 
-    const auto value = this->m_animation->sample (seconds - *this->m_animationStart, this->m_vec4);
+    const float time = this->m_animationClock ? this->m_animationClock () : seconds - *this->m_animationStart;
+    const auto value = this->m_animation->sample (time, this->m_vec4);
 
     switch (this->m_type) {
 	// "value": 1 parses as an integer, but the animation runs between its keys

@@ -6,9 +6,9 @@
 
 namespace WallpaperEngine::Render {
 /**
- * Where a layer's animated texture (a sprite sheet or GIF) is. Every layer follows the scene clock, so they all run in
- * step, until a script takes it over (thisLayer.getTextureAnimation ()) to play, pause or pick a frame itself.
- * join () hands it back to the scene clock
+ * Where a layer's animated texture (a sprite sheet or GIF) or a property's timeline animation is. Every animation
+ * follows the scene clock, so they all run in step, until a script takes it over (thisLayer.getTextureAnimation (),
+ * getAnimation ()) to play, pause or pick a frame itself. join () hands it back to the scene clock
  */
 class TextureAnimation {
 public:
@@ -38,12 +38,12 @@ public:
     /** @return How fast the animation plays on its own, 1 is its normal speed */
     [[nodiscard]] double getRate () const;
     void setRate (double rate);
+    /** @return Seconds into the animation, not wrapped to its duration */
+    [[nodiscard]] double elapsed () const;
 
 private:
     /** Takes the animation off the scene clock, where it is now */
     void detach ();
-    /** @return Seconds into the animation, not wrapped to its duration */
-    [[nodiscard]] double elapsed () const;
 
     std::vector<double> m_frameTimes;
     std::function<double ()> m_clock;

@@ -55,6 +55,8 @@
 >   `isPlaying`, `getFrame`, `setFrame`, `frameCount`, `duration` and `rate` (icons that switch frames, animations
 >   with a pause in between). `thisLayer.getTransformMatrix ()` gives where a layer sits in the scene as a `Mat4`,
 >   and layers tell their `name` and `size` (a text's size as drawn, which backgrounds behind song titles follow).
+> - `thisLayer.getAnimation (name)` controls a property's timeline animation the same way, with its `fps` and
+>   `name` (layers that start their loop at a random frame).
 > - `thisScene.getCameraTransforms ()` and `setCameraTransforms ()` move a 2D scene's camera from a script (camera
 >   swing); `zoom` is always 1.
 > - `engine.setTimeout` and `engine.setInterval` work: the engine never registered itself, so every call failed
