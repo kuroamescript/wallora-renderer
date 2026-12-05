@@ -7,7 +7,8 @@ using namespace WallpaperEngine;
 using namespace WallpaperEngine::Render;
 
 Camera::Camera (Wallpapers::CScene& scene, const SceneData::Camera& camera) :
-    m_width (0), m_height (0), m_camera (camera), m_scene (scene) {
+    m_width (0), m_height (0), m_eye (camera.configuration.eye), m_center (camera.configuration.center),
+    m_up (camera.configuration.up), m_camera (camera), m_scene (scene) {
     // get the lookat position
     // TODO: ENSURE THIS IS ONLY USED WHEN NOT DOING AN ORTOGRAPHIC CAMERA AS IT THROWS OFF POINTS
     this->m_lookat = glm::lookAt (this->getEye (), this->getCenter (), this->getUp ());
@@ -15,11 +16,11 @@ Camera::Camera (Wallpapers::CScene& scene, const SceneData::Camera& camera) :
 
 Camera::~Camera () = default;
 
-const glm::vec3& Camera::getCenter () const { return this->m_camera.configuration.center; }
+const glm::vec3& Camera::getCenter () const { return this->m_center; }
 
-const glm::vec3& Camera::getEye () const { return this->m_camera.configuration.eye; }
+const glm::vec3& Camera::getEye () const { return this->m_eye; }
 
-const glm::vec3& Camera::getUp () const { return this->m_camera.configuration.up; }
+const glm::vec3& Camera::getUp () const { return this->m_up; }
 
 const glm::mat4& Camera::getProjection () const { return this->m_projection; }
 
@@ -47,6 +48,26 @@ void Camera::setOrthogonalProjection (const float width, const float height) {
     float farz = this->m_camera.projection.farz->value->getFloat ();
 
     this->m_projection = glm::ortho<float> (-width / 2.0, width / 2.0, -height / 2.0, height / 2.0, nearz, farz);
-    this->m_projection = glm::translate (this->m_projection, this->getEye ());
+    // the scene file's eye: one a script sets goes into the look-at matrix
+    this->m_projection = glm::translate (this->m_projection, this->m_camera.configuration.eye);
     this->m_isOrthogonal = true;
+}
+
+void Camera::setTransforms (const glm::vec3& eye, const glm::vec3& center, const glm::vec3& up) {
+    this->m_eye = eye;
+    this->m_center = center;
+    this->m_up = up;
+
+    if (!this->m_isOrthogonal) {
+	this->m_lookat = glm::lookAt (eye, center, up);
+	return;
+    }
+
+    // layers sit around the canvas' middle with y pointing down, scripts count from its lower left corner with y
+    // up: the camera at eye 0 0 0 shows the canvas as it is, and a turned up vector turns the view around the eye
+    const glm::vec3 middle (this->m_width / 2.0f, this->m_height / 2.0f, 0.0f);
+    const glm::mat4 flip = glm::scale (glm::mat4 (1.0f), glm::vec3 (1.0f, -1.0f, 1.0f));
+
+    this->m_lookat = flip * glm::translate (glm::mat4 (1.0f), -middle) * glm::lookAt (eye, center, up)
+	* glm::translate (glm::mat4 (1.0f), middle) * flip;
 }

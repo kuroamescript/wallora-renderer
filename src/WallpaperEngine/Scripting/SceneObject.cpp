@@ -4,6 +4,7 @@
 #include "ScriptEngine.h"
 #include "ScriptableObject.h"
 #include "WallpaperEngine/Data/Utils/ScopeGuard.h"
+#include "WallpaperEngine/Render/Camera.h"
 #include "WallpaperEngine/Render/Wallpapers/CScene.h"
 
 #include <algorithm>
@@ -277,6 +278,55 @@ JSValue sort_layer (JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
     return JS_UNDEFINED;
 }
 
+/** thisScene.getCameraTransforms (): where the camera is (eye), what it looks at (center) and which way is up */
+JSValue get_camera_transforms (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    auto& engine = engineOf (ctx);
+    const auto& camera = engine.getScene ().getCamera ();
+    const JSValue result = JS_NewObject (ctx);
+
+    JS_SetPropertyStr (ctx, result, "eye", engine.newVector (camera.getEye ()));
+    JS_SetPropertyStr (ctx, result, "center", engine.newVector (camera.getCenter ()));
+    JS_SetPropertyStr (ctx, result, "up", engine.newVector (camera.getUp ()));
+    // shortcut: zoom is always 1 and setting it changes nothing, until a wallpaper zooms its camera from a script
+    JS_SetPropertyStr (ctx, result, "zoom", JS_NewFloat64 (ctx, 1.0));
+
+    return result;
+}
+
+/** thisScene.setCameraTransforms (transforms): moves the camera, a vector the object leaves out stays as it is */
+JSValue set_camera_transforms (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+    auto& engine = engineOf (ctx);
+
+    if (argc < 1 || !JS_IsObject (argv[0])) {
+	return JS_ThrowTypeError (ctx, "setCameraTransforms expects the object getCameraTransforms gives");
+    }
+
+    auto& camera = engine.getScene ().getCamera ();
+    glm::vec3 vectors[] = { camera.getEye (), camera.getCenter (), camera.getUp () };
+    const char* names[] = { "eye", "center", "up" };
+
+    for (size_t index = 0; index < std::size (names); index++) {
+	const JSValue value = JS_GetPropertyStr (ctx, argv[0], names[index]);
+	DynamicValue converted;
+
+	if (JS_IsException (value)) {
+	    return JS_EXCEPTION;
+	}
+
+	engine.jsToDynamic (value, converted);
+	JS_FreeValue (ctx, value);
+
+	const auto type = converted.getType ();
+
+	if (type == DynamicValue::Vec2 || type == DynamicValue::Vec3 || type == DynamicValue::Vec4) {
+	    vectors[index] = converted.getVec3 ();
+	}
+    }
+
+    camera.setTransforms (vectors[0], vectors[1], vectors[2]);
+    return JS_UNDEFINED;
+}
+
 // the scene's settings are read-only here: writes are ignored instead of failing the script
 JSValue scene_set_value (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) { return JS_UNDEFINED; }
 
@@ -396,6 +446,8 @@ SceneObject::SceneObject (ScriptEngine& engine, Render::Wallpapers::CScene& scen
 	{ "createLayer", create_layer },
 	{ "getLayerIndex", get_layer_index },
 	{ "sortLayer", sort_layer },
+	{ "getCameraTransforms", get_camera_transforms },
+	{ "setCameraTransforms", set_camera_transforms },
     };
 
     for (const auto& [name, function] : functions) {
