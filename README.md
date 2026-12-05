@@ -84,6 +84,9 @@
 > - What a script gives where a vector belongs but is none (an array, `{}`) is ignored instead of throwing a C++
 >   exception through the script engine: a property script returning one ended the wallpaper, and
 >   `setCameraTransforms ()` with one left the script engine broken.
+> - A timeline a script takes over with `getAnimation ()` goes on from where it is instead of jumping to the time
+>   since the renderer started, also when the script takes it over before the scene's first frame; a timeline with a
+>   broken length no longer asks for more memory than there is.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

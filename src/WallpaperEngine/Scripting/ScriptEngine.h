@@ -7,6 +7,7 @@
 #include "SceneObject.h"
 
 #include <chrono>
+#include <functional>
 #include <future>
 #include <map>
 #include <memory>
@@ -48,6 +49,14 @@ JSModuleDef* loadBuiltinModule (JSContext* ctx, const char* module, void* opaque
  * object that is no vector leaves it as it is
  */
 void jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source);
+
+/**
+ * Hands a property's timeline animation to a playback a script controls, going on from where the timeline is
+ *
+ * @param value A property with a timeline animation, which must outlive the playback
+ * @param renderTime The time the timelines run on, in seconds
+ */
+std::shared_ptr<Render::TextureAnimation> takeOverTimeline (DynamicValue& value, std::function<double ()> renderTime);
 
 // Opaque handle returned by createLayerScript. 0 means invalid / not created.
 using ScriptLayerHandle = int;

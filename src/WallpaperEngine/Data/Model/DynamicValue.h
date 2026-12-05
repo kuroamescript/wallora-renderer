@@ -146,6 +146,8 @@ public:
     void setAnimation (std::shared_ptr<const KeyframeAnimation> animation);
     /** @return The timeline animation playing on this value, or nullptr */
     [[nodiscard]] const std::shared_ptr<const KeyframeAnimation>& getAnimation () const;
+    /** @return The render time the timeline animation started at, nothing before its first frame */
+    [[nodiscard]] std::optional<float> getAnimationStart () const;
     /**
      * Hands the animation's timing to something else, such as a script that plays, pauses or picks a frame
      *

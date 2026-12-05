@@ -4,6 +4,8 @@
 #include "WallpaperEngine/Data/Model/DynamicValue.h"
 #include "WallpaperEngine/Data/Model/KeyframeAnimation.h"
 #include "WallpaperEngine/Data/Parsers/DynamicValueParser.h"
+#include "WallpaperEngine/Render/TextureAnimation.h"
+#include "WallpaperEngine/Scripting/ScriptEngine.h"
 
 using Catch::Approx;
 using WallpaperEngine::Data::JSON::JSON;
@@ -103,5 +105,59 @@ TEST_CASE ("A clock takes over a named timeline animation") {
     CHECK (value->getFloat () == Approx (0.25f).margin (1e-4));
     seconds = 0.75f;
     DynamicValue::advanceAnimations (50.1f);
+    CHECK (value->getFloat () == Approx (0.75f).margin (1e-4));
+}
+
+TEST_CASE ("A script taking over a timeline goes on where the timeline is") {
+    const JSON data = JSON::parse (R"({
+	"value": 1,
+	"animation": {
+	    "c0": [ { "frame": 0, "value": 1 }, { "frame": 30, "value": 0 } ],
+	    "options": { "fps": 30, "length": 30, "mode": "single", "name": "fade" }
+	}
+    })");
+
+    const auto value = DynamicValueParser::parse (data, {}, false);
+    double now = 100.0;
+
+    // the timeline starts long after the program did, as after a playlist switch
+    DynamicValue::advanceAnimations (100.0f);
+    now = 100.25;
+    DynamicValue::advanceAnimations (100.25f);
+    REQUIRE (value->getFloat () == Approx (0.75f).margin (1e-4));
+
+    // getAnimation () alone must not jump to the time since the program started (a single fade sat at its end)
+    const auto playback = WallpaperEngine::Scripting::takeOverTimeline (*value, [&now] { return now; });
+    DynamicValue::advanceAnimations (100.25f);
+    CHECK (value->getFloat () == Approx (0.75f).margin (1e-4));
+
+    playback->pause ();
+    now = 100.75;
+    DynamicValue::advanceAnimations (100.75f);
+    CHECK (value->getFloat () == Approx (0.75f).margin (1e-4));
+}
+
+TEST_CASE ("A timeline a script takes over before its first frame starts with that frame") {
+    const JSON data = JSON::parse (R"({
+	"value": 1,
+	"animation": {
+	    "c0": [ { "frame": 0, "value": 1 }, { "frame": 30, "value": 0 } ],
+	    "options": { "fps": 30, "length": 30, "mode": "single", "name": "fade" }
+	}
+    })");
+
+    const auto value = DynamicValueParser::parse (data, {}, false);
+    double now = 50.0;
+
+    // a script's top level runs while the scene loads: the scene's first frame comes seconds later
+    const auto playback = WallpaperEngine::Scripting::takeOverTimeline (*value, [&now] { return now; });
+    CHECK (playback->elapsed () == Approx (0.0));
+
+    now = 60.0;
+    DynamicValue::advanceAnimations (60.0f);
+    CHECK (value->getFloat () == Approx (1.0f).margin (1e-4));
+
+    now = 60.25;
+    DynamicValue::advanceAnimations (60.25f);
     CHECK (value->getFloat () == Approx (0.75f).margin (1e-4));
 }

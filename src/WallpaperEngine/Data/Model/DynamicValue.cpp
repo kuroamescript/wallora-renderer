@@ -328,6 +328,8 @@ void DynamicValue::setAnimation (std::shared_ptr<const KeyframeAnimation> animat
 
 const std::shared_ptr<const KeyframeAnimation>& DynamicValue::getAnimation () const { return this->m_animation; }
 
+std::optional<float> DynamicValue::getAnimationStart () const { return this->m_animationStart; }
+
 void DynamicValue::setAnimationClock (std::function<float ()> clock) { this->m_animationClock = std::move (clock); }
 
 void DynamicValue::advanceAnimations (const float seconds) {

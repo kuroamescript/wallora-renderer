@@ -254,18 +254,31 @@ std::shared_ptr<Render::TextureAnimation> ScriptEngine::getPropertyAnimation (Dy
 	return known->second;
     }
 
+    // the time advanceAnimations moves the timelines on
+    auto playback = takeOverTimeline (value, [] { return static_cast<double> (g_Time); });
+
+    return this->m_propertyAnimations.emplace (&value, std::move (playback)).first->second;
+}
+
+std::shared_ptr<WallpaperEngine::Render::TextureAnimation>
+WallpaperEngine::Scripting::takeOverTimeline (DynamicValue& value, std::function<double ()> renderTime) {
     const auto& animation = *value.getAnimation ();
-    // every frame of the timeline shows for one frame of its frame rate
+    // every frame of the timeline shows for one frame of its frame rate; a broken scene may give any length
     // shortcut: getFrame () wraps around as in a loop, also in single and mirror mode, until a script needs those
-    const auto frames = static_cast<size_t> (std::max (1.0f, std::round (animation.length)));
+    const auto frames = static_cast<size_t> (std::max (1.0f, std::min (std::round (animation.length), 100000.0f)));
+    // the timeline's own time, 0 until its first frame: the playback goes on from where the timeline is instead of
+    // jumping to the render time, which counts from the program's start
+    // the value outlives the playback: both belong to the scene, and only the scene's scripts and frames read it
     auto playback = std::make_shared<Render::TextureAnimation> (
-	std::vector<double> (frames, 1.0 / animation.fps),
-	[&driver = this->m_scene.getContext ().getDriver ()] { return static_cast<double> (driver.getRenderTime ()); }
+	std::vector<double> (frames, 1.0 / animation.fps), [&value, renderTime = std::move (renderTime)] {
+	    const auto start = value.getAnimationStart ();
+	    return start.has_value () ? renderTime () - *start : 0.0;
+	}
     );
 
     // the property follows the script's playback from now on, single and mirror mode run on from its time
     value.setAnimationClock ([playback] { return static_cast<float> (playback->elapsed ()); });
-    return this->m_propertyAnimations.emplace (&value, std::move (playback)).first->second;
+    return playback;
 }
 
 ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& mediaSource) :
