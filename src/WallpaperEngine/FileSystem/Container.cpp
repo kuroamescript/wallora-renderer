@@ -1,5 +1,8 @@
+#include <cerrno>
+#include <filesystem>
 #include <map>
 #include <memory>
+#include <system_error>
 
 #include "Container.h"
 
@@ -38,8 +41,12 @@ ReadStreamSharedPtr Container::read (const std::filesystem::path& path) const {
 
     ReadStreamSharedPtr result = this->resolveAdapterForFile (path).open (normalized);
 
+    // a file system error like a missing file, which callers catch: a cover the browser deletes while it is read,
+    // a file without read rights
     if (result->fail ()) {
-	throw std::runtime_error ("Failed to open file: " + normalized.string ());
+	throw std::filesystem::filesystem_error (
+	    "Failed to open file", normalized, std::error_code (errno, std::generic_category ())
+	);
     }
 
     return result;

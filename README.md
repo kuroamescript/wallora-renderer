@@ -105,6 +105,8 @@
 > - `thisObject` works in property scripts, and `getAnimation ()` without a name controls the timeline of the
 >   property the script belongs to (play and pause icons that flash when a song starts or stops). A timeline that
 >   plays once starts over when played after its end, and one marked `startpaused` on a layer waits for a script.
+> - An album cover that exists but cannot be opened (the browser deletes it while it is read, or it has no read
+>   rights) no longer ends the renderer: opening it failed with an error the media code did not catch.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.
