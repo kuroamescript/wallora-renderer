@@ -57,9 +57,10 @@
 >   and layers tell their `name` and `size` (a text's size as drawn, which backgrounds behind song titles follow).
 > - `engine.setTimeout` and `engine.setInterval` work: the engine never registered itself, so every call failed
 >   and stopped the script that made it.
-> - Every script's `init ()` runs before the first `update ()` of any script, as in Wallpaper Engine: a script that
->   reads what another one sets up in its `init ()` failed. Media events run as their own layer's script, report
->   their errors and carry `textColor`.
+> - Every script's `init ()` runs before the first `update ()` of any script, as in Wallpaper Engine, and scripts run
+>   in the order the scene lists their layers instead of sorted by name: a script that reads what another one sets
+>   up in its `init ()` failed. Media events run as their own layer's script, report their errors and carry
+>   `textColor`.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

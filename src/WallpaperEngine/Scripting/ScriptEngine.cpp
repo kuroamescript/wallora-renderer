@@ -800,6 +800,9 @@ void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentVal
 	      )
 	      .first->second;
 
+    // map entries stay where they are, so the pointer holds while modules are added
+    this->m_moduleOrder.push_back (&module);
+
     // the module's top level already runs as this layer's script: createScriptProperties ().finish () reads the
     // running module's stored values
     this->enterModule (module);
@@ -822,8 +825,10 @@ void ScriptEngine::tick () {
 
     // Wallpaper Engine runs every init once the whole scene is loaded and before any update: scripts find and sort
     // every layer there and set up what others read (shared.size = ...). Each runs as its own layer's script. A layer
-    // a script creates may add modules on the way, which a map takes without disturbing the loop
-    for (auto& module : this->m_scriptModules | std::views::values) {
+    // a script creates may add modules on the way: counted loops, as a vector moves its items when it grows
+    for (size_t index = 0; index < this->m_moduleOrder.size (); index++) {
+	auto& module = *this->m_moduleOrder[index];
+
 	if (!module.initialized) {
 	    module.initialized = true;
 	    this->enterModule (module);
@@ -831,7 +836,9 @@ void ScriptEngine::tick () {
 	}
     }
 
-    for (auto& module : this->m_scriptModules | std::views::values) {
+    for (size_t index = 0; index < this->m_moduleOrder.size (); index++) {
+	auto& module = *this->m_moduleOrder[index];
+
 	// added by an update just now: its init comes first, on the next frame
 	if (!module.initialized) {
 	    continue;
@@ -885,7 +892,9 @@ void ScriptEngine::notifyMediaUpdate (const Media::MediaSource::MediaInfo& media
 	{ "mediaThumbnailChanged", mediaThumbnailEvent },
     };
 
-    for (auto& module : this->m_scriptModules | std::views::values) {
+    for (size_t index = 0; index < this->m_moduleOrder.size (); index++) {
+	auto& module = *this->m_moduleOrder[index];
+
 	// a handler changes its own layer through thisLayer, as update () does
 	this->enterModule (module);
 

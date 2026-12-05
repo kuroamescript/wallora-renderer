@@ -14,6 +14,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include "WallpaperEngine/Data/Model/DynamicValue.h"
 #include "WallpaperEngine/Data/Model/Types.h"
@@ -182,6 +183,11 @@ private:
     std::unique_ptr<ScriptPropertiesObject> m_scriptPropertiesObject;
 
     std::map<std::string, LoadedModule> m_scriptModules = {};
+    /**
+     * The modules in the order the scene loaded them, as Wallpaper Engine runs them: a script reads in init () what an
+     * earlier layer's init () set up (shared.size = ...), the keys sort differently ("color_275" before "scale_267")
+     */
+    std::vector<LoadedModule*> m_moduleOrder = {};
     /** One thisLayer object per layer, so properties a script adds to it survive between frames */
     std::map<const ScriptableObject*, JSValue> m_layerObjects = {};
     std::unordered_set<std::string> m_loggedMessages = {};
