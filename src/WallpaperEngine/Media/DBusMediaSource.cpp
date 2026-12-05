@@ -296,6 +296,9 @@ void DBusMediaSource::detectPlayer () {
 	return;
     }
 
+    // without a player that plays, a paused one shows its song, as in Wallpaper Engine
+    std::optional<std::string> paused;
+
     for (const auto& player : players) {
 	// also get playback status
 	reply = this->dbusMessage (
@@ -303,8 +306,9 @@ void DBusMediaSource::detectPlayer () {
 	    "org.mpris.MediaPlayer2.Player", "PlaybackStatus"
 	);
 
+	// one player that does not answer must not hide the others
 	if (reply == nullptr) {
-	    return;
+	    continue;
 	}
 
 	Data::Utils::ScopeGuard guard2 ([reply] { dbus_message_unref (reply); });
@@ -317,8 +321,18 @@ void DBusMediaSource::detectPlayer () {
 	this->parsePlaybackStatus (variant, player.c_str ());
 
 	if (this->m_currentPlayer.has_value ()) {
-	    break;
+	    return;
 	}
+
+	if (!paused.has_value () && this->m_mediaInfo.playbackState == PlaybackState::Paused) {
+	    paused = player;
+	}
+    }
+
+    if (paused.has_value ()) {
+	this->m_currentPlayer = paused;
+	// a stopped player asked after it left its state behind
+	this->m_mediaInfo.playbackState = PlaybackState::Paused;
     }
 }
 
