@@ -81,6 +81,9 @@
 > - Scripts get a 2D scene's camera from the canvas' lower left corner in every scene, also where the editor left the
 >   camera away from `0 0 0`: there the camera swing shifted the whole scene, and handing back what
 >   `getCameraTransforms ()` gave moved it by twice the camera's height.
+> - What a script gives where a vector belongs but is none (an array, `{}`) is ignored instead of throwing a C++
+>   exception through the script engine: a property script returning one ended the wallpaper, and
+>   `setCameraTransforms ()` with one left the script engine broken.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include <glm/glm.hpp>
+
 #include "WallpaperEngine/Scripting/Builtins.generated.h"
 #include "WallpaperEngine/Scripting/ScriptEngine.h"
 #include "WallpaperEngine/Scripting/VideoTexture.h"
@@ -140,4 +142,28 @@ TEST_CASE ("Script matrices start as the identity and hold a translation") {
 	== "3 4 5"
     );
     CHECK (evaluate ("const m = new Mat4 (); const c = m.copy (); c.m[0] = 2; m.m[0] + ' ' + c.m[0]") == "1 2");
+}
+
+TEST_CASE ("What a script gives that is no vector leaves a vector as it is") {
+    JSRuntime* runtime = JS_NewRuntime ();
+    JSContext* context = JS_NewContext (runtime);
+    WallpaperEngine::Data::Model::DynamicValue value (glm::vec2 (5.0f, 6.0f));
+    const auto convert = [&] (const std::string& code) {
+	const JSValue result = JS_Eval (context, code.c_str (), code.size (), "<test>", JS_EVAL_TYPE_GLOBAL);
+	// a C++ exception here unwinds through the script engine's C frames: setCameraTransforms () broke the
+	// runtime, and a property script returning an array ended the wallpaper
+	CHECK_NOTHROW (WallpaperEngine::Scripting::jsToDynamicValue (context, result, value));
+	JS_FreeValue (context, result);
+    };
+
+    for (const auto* code : { "[1, 2, 3]", "({})", "({ x: 1, y: '2' })" }) {
+	convert (code);
+	CHECK (value.getVec2 () == glm::vec2 (5.0f, 6.0f));
+    }
+
+    convert ("({ x: 1, y: 2 })");
+    CHECK (value.getVec2 () == glm::vec2 (1.0f, 2.0f));
+
+    JS_FreeContext (context);
+    JS_FreeRuntime (runtime);
 }

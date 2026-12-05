@@ -43,6 +43,12 @@ using namespace WallpaperEngine::Data::Model;
 /** The module loader for scripts: compiles the built-in module (WEMath, WEColor, WEVector) they import */
 JSModuleDef* loadBuiltinModule (JSContext* ctx, const char* module, void* opaque);
 
+/**
+ * Puts what a script gave into a value: a number, boolean, string or vector; undefined and null clear it, and an
+ * object that is no vector leaves it as it is
+ */
+void jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source);
+
 // Opaque handle returned by createLayerScript. 0 means invalid / not created.
 using ScriptLayerHandle = int;
 static constexpr ScriptLayerHandle kInvalidLayerHandle = 0;

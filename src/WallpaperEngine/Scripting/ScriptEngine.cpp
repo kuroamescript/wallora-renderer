@@ -169,7 +169,7 @@ JSValue ScriptEngine::newMatrix (const glm::mat4& value) const {
     return matrix;
 }
 
-static void jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source) {
+void WallpaperEngine::Scripting::jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source) {
     if (JS_IsException (val)) {
 	return;
     }
@@ -217,8 +217,10 @@ static void jsToDynamicValue (JSContext* ctx, JSValue val, DynamicValue& source)
 	    JS_FreeValue (ctx, w);
 	});
 
+	// no vector (an array, {}, a layer): the target keeps its value; throwing here unwound through QuickJS' C
+	// frames from setCameraTransforms () and ended the wallpaper from a property script's return value
 	if (!JS_IsNumber (x) || !JS_IsNumber (y)) {
-	    sLog.exception ("Vector's x and y components must be numbers");
+	    return;
 	}
 
 	double xVal = 0.0f, yVal = 0.0f, zVal = 0.0f, wVal = 0.0f;
