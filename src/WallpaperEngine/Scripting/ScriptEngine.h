@@ -88,6 +88,8 @@ public:
     JSContext* getContext () const { return m_context; }
     JSValue getGlobalThis () const { return m_globalThis; }
     LoadedModule* getRunningModule () const { return m_runningModule; }
+    /** Makes the module the running one: its scriptProperties and its thisLayer */
+    void enterModule (LoadedModule& module);
     JSValue dynamicToJs (DynamicValue& value) const;
     /** A new Vec2, Vec3 or Vec4 script object, by the number of components */
     JSValue newVector (std::initializer_list<float> components) const;
@@ -226,8 +228,6 @@ private:
 
     LoadedModule* m_runningModule = nullptr;
 
-    /** Makes the module the running one: its scriptProperties and its thisLayer */
-    void enterModule (LoadedModule& module);
     /** Calls one of the module's functions with its value and keeps what it returns, if anything; false if it threw */
     bool runModuleFunction (LoadedModule& module, const char* name);
     /** Runs the module's init, undoing what it changed on its layer if it fails */

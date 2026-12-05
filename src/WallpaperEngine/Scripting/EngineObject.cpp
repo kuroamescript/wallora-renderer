@@ -254,12 +254,24 @@ EngineObject::~EngineObject () {
     JS_FreeValue (this->m_engine.getContext (), this->m_instance);
 }
 
+/** For a callback that runs later: makes the script running now the running one again, so thisLayer is its layer */
+static std::function<void ()> comeBackTo (ScriptEngine& engine) {
+    ScriptEngine::LoadedModule* module = engine.getRunningModule ();
+
+    return [&engine, module] {
+	if (module != nullptr) {
+	    engine.enterModule (*module);
+	}
+    };
+}
+
 uint32_t EngineObject::reserveNextTimeoutId (JSValue function, uint64_t duration) {
     const auto id = ++this->m_nextTimeoutId;
 
     this->m_timeouts[id] = Timeout { .callback = JS_DupValue (this->m_engine.getContext (), function),
 				     .duration = std::chrono::milliseconds (duration),
-				     .next = std::chrono::steady_clock::now () + std::chrono::milliseconds (duration) };
+				     .next = std::chrono::steady_clock::now () + std::chrono::milliseconds (duration),
+				     .enter = comeBackTo (this->m_engine) };
 
     return id;
 }
@@ -270,7 +282,8 @@ uint32_t EngineObject::reserveNextIntervalId (JSValue function, uint64_t duratio
     this->m_intervals[id]
 	= Timeout { .callback = JS_DupValue (this->m_engine.getContext (), function),
 		    .duration = std::chrono::milliseconds (duration),
-		    .next = std::chrono::steady_clock::now () + std::chrono::milliseconds (duration) };
+		    .next = std::chrono::steady_clock::now () + std::chrono::milliseconds (duration),
+		    .enter = comeBackTo (this->m_engine) };
 
     return id;
 }
@@ -361,7 +374,8 @@ void EngineObject::tick () {
     // collect what is due first: callbacks may set or clear timers, which changes the maps
     std::vector<uint32_t> dueIntervals;
     std::vector<uint32_t> dueTimeouts;
-    const auto run = [this, ctx] (JSValue callback, const char* context) {
+    const auto run = [this, ctx] (JSValue callback, const std::function<void ()>& enter, const char* context) {
+	enter ();
 	const JSValue result = JS_Call (ctx, callback, JS_NULL, 0, nullptr);
 	if (JS_IsException (result)) {
 	    this->m_engine.logException (context);
@@ -392,7 +406,7 @@ void EngineObject::tick () {
 	it->second.next = now + it->second.duration;
 	// own reference: the callback may clear its own interval while it runs
 	JSValue callback = JS_DupValue (ctx, it->second.callback);
-	run (callback, "setInterval");
+	run (callback, it->second.enter, "setInterval");
 	JS_FreeValue (ctx, callback);
     }
 
@@ -404,8 +418,9 @@ void EngineObject::tick () {
 	}
 
 	JSValue callback = it->second.callback;
+	const auto enter = std::move (it->second.enter);
 	this->m_timeouts.erase (it);
-	run (callback, "setTimeout");
+	run (callback, enter, "setTimeout");
 	JS_FreeValue (ctx, callback);
     }
 }

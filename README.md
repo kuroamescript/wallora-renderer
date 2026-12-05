@@ -87,6 +87,8 @@
 > - A timeline a script takes over with `getAnimation ()` goes on from where it is instead of jumping to the time
 >   since the renderer started, also when the script takes it over before the scene's first frame; a timeline with a
 >   broken length no longer asks for more memory than there is.
+> - `setTimeout` and `setInterval` callbacks run as the script that set them: `thisLayer` was whichever layer's
+>   script ran last.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

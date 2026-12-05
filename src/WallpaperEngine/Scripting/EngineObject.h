@@ -2,6 +2,7 @@
 #include "quickjs.h"
 
 #include <chrono>
+#include <functional>
 #include <map>
 #include <vector>
 
@@ -33,6 +34,8 @@ protected:
 	JSValue callback;
 	std::chrono::milliseconds duration;
 	std::chrono::steady_clock::time_point next;
+	/** Makes the script that set the timer the running one again, so thisLayer is its layer */
+	std::function<void ()> enter;
     };
 
     uint32_t m_nextTimeoutId = 0;
