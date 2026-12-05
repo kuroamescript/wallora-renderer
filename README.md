@@ -75,6 +75,9 @@
 > - Media events go out only when their part changed: every position update (every two seconds while a song
 >   plays) sent all four, so a song title that slides in on `mediaPropertiesChanged` started over and over. A script
 >   hears the whole media state once, after its `init ()`.
+> - Several scenes in one renderer (several screens, a playlist) keep their script objects apart: video and sprite
+>   animation objects kept the class numbers of the first scene, which the next scene handed out again to its layers
+>   and its `engine` object, so layers and videos lost their properties and methods, and closing the scene crashed.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

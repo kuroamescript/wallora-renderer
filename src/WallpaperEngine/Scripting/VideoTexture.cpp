@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <optional>
 
 #include "WallpaperEngine/VideoPlayback/MPV/GLPlayer.h"
@@ -10,17 +11,25 @@ using namespace WallpaperEngine;
 using VideoPlayback::MPV::GLPlayer;
 
 namespace {
-// shared by every runtime, each registers the class itself
-JSClassID videoTextureClassId = 0;
+// QuickJS numbers classes per runtime, so each runtime keeps the id it gave this class
+// shortcut: no lock, every ScriptEngine is built and freed on the render thread; add a mutex if that changes
+std::map<JSRuntime*, JSClassID> videoTextureClassIds;
+
+JSClassID classIdOf (JSContext* ctx) {
+    const auto it = videoTextureClassIds.find (JS_GetRuntime (ctx));
+    return it == videoTextureClassIds.end () ? JS_INVALID_CLASS_ID : it->second;
+}
 
 void finalize (JSRuntime* rt, JSValueConst value) {
-    delete static_cast<std::shared_ptr<const Render::TextureProvider>*> (JS_GetOpaque (value, videoTextureClassId));
+    JSClassID classId = 0;
+    // QuickJS runs a class's finalizer only on objects of that class
+    delete static_cast<std::shared_ptr<const Render::TextureProvider>*> (JS_GetAnyOpaque (value, &classId));
 }
 
 /** The player behind `this`, or nullptr (with a TypeError thrown) when a script calls the method on anything else */
 GLPlayer* playerOf (JSContext* ctx, JSValueConst value) {
     const auto* texture
-	= static_cast<std::shared_ptr<const Render::TextureProvider>*> (JS_GetOpaque (value, videoTextureClassId));
+	= static_cast<std::shared_ptr<const Render::TextureProvider>*> (JS_GetOpaque (value, classIdOf (ctx)));
     auto* player = texture == nullptr || *texture == nullptr ? nullptr : (*texture)->getVideoPlayer ();
 
     if (player == nullptr) {
@@ -145,17 +154,20 @@ const JSCFunctionListEntry methods[] = {
 void Scripting::registerVideoTexture (JSContext* ctx) {
     const JSClassDef definition = { .class_name = "IVideoTexture", .finalizer = finalize };
     JSRuntime* runtime = JS_GetRuntime (ctx);
+    JSClassID classId = 0;
 
-    JS_NewClassID (runtime, &videoTextureClassId);
-    JS_NewClass (runtime, videoTextureClassId, &definition);
+    JS_NewClassID (runtime, &classId);
+    JS_NewClass (runtime, classId, &definition);
+    // a runtime made where a freed one was replaces its entry
+    videoTextureClassIds[runtime] = classId;
 
     const JSValue prototype = JS_NewObject (ctx);
     JS_SetPropertyFunctionList (ctx, prototype, methods, std::size (methods));
-    JS_SetClassProto (ctx, videoTextureClassId, prototype);
+    JS_SetClassProto (ctx, classId, prototype);
 }
 
 JSValue Scripting::newVideoTexture (JSContext* ctx, std::shared_ptr<const Render::TextureProvider> texture) {
-    const JSValue result = JS_NewObjectClass (ctx, static_cast<int> (videoTextureClassId));
+    const JSValue result = JS_NewObjectClass (ctx, classIdOf (ctx));
 
     if (!JS_IsException (result)) {
 	JS_SetOpaque (result, new std::shared_ptr<const Render::TextureProvider> (std::move (texture)));
