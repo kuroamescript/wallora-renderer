@@ -796,17 +796,24 @@ void ScriptEngine::tick () {
     // run intervals
     this->m_engineObject->tick ();
 
-    // run all update methods, each as its own layer's script. A layer a script creates may add modules on the way,
-    // which a map takes without disturbing the loop
+    // Wallpaper Engine runs every init once the whole scene is loaded and before any update: scripts find and sort
+    // every layer there and set up what others read (shared.size = ...). Each runs as its own layer's script. A layer
+    // a script creates may add modules on the way, which a map takes without disturbing the loop
     for (auto& module : this->m_scriptModules | std::views::values) {
-	this->enterModule (module);
-
-	// Wallpaper Engine calls init once the whole scene is loaded, so it can find and sort every layer
 	if (!module.initialized) {
 	    module.initialized = true;
+	    this->enterModule (module);
 	    this->runInit (module);
 	}
+    }
 
+    for (auto& module : this->m_scriptModules | std::views::values) {
+	// added by an update just now: its init comes first, on the next frame
+	if (!module.initialized) {
+	    continue;
+	}
+
+	this->enterModule (module);
 	this->runModuleFunction (module, "update");
     }
 }
@@ -819,6 +826,8 @@ void ScriptEngine::notifyMediaUpdate (const Media::MediaSource::MediaInfo& media
     JSValue secondaryColor = this->newVector ({ 0.0f, 0.0f, 0.0f });
     JSValue tertiaryColor = this->newVector ({ 0.25f, 0.25f, 0.25f });
     JSValue highContrastColor = this->newVector ({ 1.0f, 1.0f, 1.0f });
+    // readable on the dark primary colour, as Wallpaper Engine promises
+    JSValue textColor = this->newVector ({ 1.0f, 1.0f, 1.0f });
 
     JSValue propertiesEvent = JS_NewObject (ctx);
 
@@ -843,23 +852,29 @@ void ScriptEngine::notifyMediaUpdate (const Media::MediaSource::MediaInfo& media
     JS_SetPropertyStr (ctx, mediaThumbnailEvent, "secondaryColor", secondaryColor);
     JS_SetPropertyStr (ctx, mediaThumbnailEvent, "tertiaryColor", tertiaryColor);
     JS_SetPropertyStr (ctx, mediaThumbnailEvent, "highContrastColor", highContrastColor);
+    JS_SetPropertyStr (ctx, mediaThumbnailEvent, "textColor", textColor);
 
-    JSValue propertiesArgs[] = { propertiesEvent };
-    JSValue playbackArgs[] = { playbackEvent };
-    JSValue mediaTimelineArgs[] = { mediaTimelineEvent };
-    JSValue mediaThumbnailArgs[] = { mediaThumbnailEvent };
+    const std::pair<const char*, JSValue> events[] = {
+	{ "mediaPropertiesChanged", propertiesEvent },
+	{ "mediaPlaybackChanged", playbackEvent },
+	{ "mediaTimelineChanged", mediaTimelineEvent },
+	{ "mediaThumbnailChanged", mediaThumbnailEvent },
+    };
 
     for (auto& module : this->m_scriptModules | std::views::values) {
-	// call all methods
-	JSValue result1 = this->call (module.module, 1, propertiesArgs, "mediaPropertiesChanged");
-	JSValue result2 = this->call (module.module, 1, playbackArgs, "mediaPlaybackChanged");
-	JSValue result3 = this->call (module.module, 1, mediaTimelineArgs, "mediaTimelineChanged");
-	JSValue result4 = this->call (module.module, 1, mediaThumbnailArgs, "mediaThumbnailChanged");
+	// a handler changes its own layer through thisLayer, as update () does
+	this->enterModule (module);
 
-	JS_FreeValue (ctx, result1);
-	JS_FreeValue (ctx, result2);
-	JS_FreeValue (ctx, result3);
-	JS_FreeValue (ctx, result4);
+	for (auto [name, event] : events) {
+	    const JSValue result = this->call (module.module, 1, &event, name);
+
+	    // logging takes the exception, a left over one would show up as the next script's error
+	    if (JS_IsException (result)) {
+		this->logException ((module.name + "." + name).c_str ());
+	    }
+
+	    JS_FreeValue (ctx, result);
+	}
     }
 
     // free all created objects as we don't keep a ref to them anymore
