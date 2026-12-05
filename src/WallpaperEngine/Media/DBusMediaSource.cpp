@@ -241,10 +241,12 @@ DBusMessage* DBusMediaSource::dbusMessage (
 	dbus_message_append_args (msg, DBUS_TYPE_STRING, &iface, DBUS_TYPE_STRING, &prop, DBUS_TYPE_INVALID);
     }
 
-    DBusMessage* reply = dbus_connection_send_with_reply_and_block (m_connection, msg, -1, &err);
+    // a player that hangs holds up the frame: at most a second instead of DBus' 25 s default
+    DBusMessage* reply = dbus_connection_send_with_reply_and_block (m_connection, msg, 1000, &err);
 
     if (reply == nullptr) {
 	sLog.error ("DBus error: ", err.message, " (", err.name, ")");
+	dbus_error_free (&err);
 	return nullptr;
     }
 
@@ -349,7 +351,9 @@ void DBusMediaSource::performUpdate () {
 	"org.mpris.MediaPlayer2.Player", "Position"
     );
 
+    // the player quit or hangs: asking again failed and logged on every poll, until a player plays again
     if (reply == nullptr) {
+	this->m_currentPlayer = std::nullopt;
 	return;
     }
 

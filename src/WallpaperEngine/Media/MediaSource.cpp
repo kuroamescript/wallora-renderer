@@ -28,10 +28,14 @@ MediaSource::~MediaSource () {
 }
 
 void MediaSource::update () {
-    if (std::chrono::steady_clock::now () <= m_nextUpdate) {
+    const auto now = std::chrono::steady_clock::now ();
+
+    // the interval was never applied: the position was asked for with a blocking call on every frame
+    if (now < this->m_nextUpdate) {
 	return;
     }
 
+    this->m_nextUpdate = now + this->m_updateInterval;
     this->performUpdate ();
 }
 
