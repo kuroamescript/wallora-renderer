@@ -109,6 +109,8 @@
 >   rights) no longer ends the renderer: opening it failed with an error the media code did not catch.
 > - With no player playing, a paused one is taken, as in Wallpaper Engine: scripts hear its song and that it is
 >   paused, and its cover shows. A player that does not answer no longer hides the others.
+> - Scripts get `applyUserProperties` once after their `init`, with the values of all user properties, as in
+>   Wallpaper Engine. Wallpapers that start the song picked in their settings this way (music pickers) play it now.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

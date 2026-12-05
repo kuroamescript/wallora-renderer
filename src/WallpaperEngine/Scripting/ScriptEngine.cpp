@@ -9,6 +9,7 @@
 #include "WallpaperEngine/Audio/AudioContext.h"
 #include "WallpaperEngine/Audio/Drivers/Recorders/PlaybackRecorder.h"
 #include "WallpaperEngine/Data/Model/KeyframeAnimation.h"
+#include "WallpaperEngine/Data/Model/Property.h"
 #include "WallpaperEngine/Data/Utils/ScopeGuard.h"
 #include "WallpaperEngine/Logging/Log.h"
 #include "WallpaperEngine/Render/CObject.h"
@@ -794,6 +795,27 @@ void ScriptEngine::runInit (LoadedModule& module) {
     }
 }
 
+void ScriptEngine::runApplyUserProperties (LoadedModule& module) {
+    // values as the script reads them: changedUserProperties.music is the combo's value, a slider its number
+    JSValue properties = JS_NewObject (this->m_context);
+
+    for (const auto& [name, property] : this->m_scene.getScene ().project.properties) {
+	JS_SetPropertyStr (this->m_context, properties, name.c_str (), this->dynamicToJs (*property));
+    }
+
+    this->enterModule (module);
+    JSValue args[] = { properties };
+    JSValue result = this->call (module.module, 1, args, "applyUserProperties");
+    ScopeGuard guard ([this, properties, result] () {
+	JS_FreeValue (this->m_context, result);
+	JS_FreeValue (this->m_context, properties);
+    });
+
+    if (JS_IsException (result)) {
+	this->logException ((module.name + ".applyUserProperties").c_str ());
+    }
+}
+
 bool ScriptEngine::runModuleFunction (LoadedModule& module, const char* name) {
     JSValue args[] = { this->dynamicToJs (module.value) };
     JSValue result = this->call (module.module, 1, args, name);
@@ -892,6 +914,8 @@ void ScriptEngine::tick () {
     // Wallpaper Engine runs every init once the whole scene is loaded and before any update: scripts find and sort
     // every layer there and set up what others read (shared.size = ...). Each runs as its own layer's script. A layer
     // a script creates may add modules on the way: counted loops, as a vector moves its items when it grows
+    std::vector<size_t> initializedNow;
+
     for (size_t index = 0; index < this->m_moduleOrder.size (); index++) {
 	auto& module = *this->m_moduleOrder[index];
 
@@ -899,7 +923,14 @@ void ScriptEngine::tick () {
 	    module.initialized = true;
 	    this->enterModule (module);
 	    this->runInit (module);
+	    initializedNow.push_back (index);
 	}
+    }
+
+    // after init, Wallpaper Engine hands every script the user properties once (a song picked by the user starts here);
+    // they never change while running: Wallora restarts the renderer for a new value
+    for (const size_t index : initializedNow) {
+	this->runApplyUserProperties (*this->m_moduleOrder[index]);
     }
 
     // a script that just ran its init hears what is playing now: this frame's media update came before the inits, so

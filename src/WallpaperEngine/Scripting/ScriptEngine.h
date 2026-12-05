@@ -229,6 +229,7 @@ private:
     LoadedModule* m_runningModule = nullptr;
 
     /** Calls one of the module's functions with its value and keeps what it returns, if anything; false if it threw */
+    void runApplyUserProperties (LoadedModule& module);
     bool runModuleFunction (LoadedModule& module, const char* name);
     /** Runs the module's init, undoing what it changed on its layer if it fails */
     void runInit (LoadedModule& module);
