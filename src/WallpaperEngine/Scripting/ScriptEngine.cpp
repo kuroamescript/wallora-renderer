@@ -881,6 +881,17 @@ void ScriptEngine::tick () {
 	}
     }
 
+    // a script that just ran its init hears what is playing now: this frame's media update came before the inits, so
+    // with the music paused nothing would reach it until the next song or pause (titles stayed empty)
+    const auto& media = this->m_mediaSource.getMediaInfo ();
+    const bool playing = !media.title.empty () || (media.url.has_value () && !media.url->empty ());
+
+    if (playing && std::ranges::any_of (this->m_moduleOrder, [] (const LoadedModule* module) {
+	    return module->initialized && !module->heardMedia;
+	})) {
+	this->notifyMediaUpdate (media, false);
+    }
+
     for (size_t index = 0; index < this->m_moduleOrder.size (); index++) {
 	auto& module = *this->m_moduleOrder[index];
 
