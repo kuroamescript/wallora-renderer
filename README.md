@@ -62,6 +62,8 @@
 > - On Wayland the wallpaper registers its layer as `desktop`, so KDE's "Show Desktop" and "Peek at Desktop" keep
 >   it visible instead of hiding it like a window. Layer rules in niri or Hyprland must match `desktop` instead of
 >   `linux-wallpaperengine`.
+> - Colours written as whole numbers up to 1 (`"1 1 1"`, as Wallpaper Engine stores white) are read as fractions
+>   instead of 0-255, so they no longer turn nearly black; `#rrggbb` and `#rrggbbaa` colours parse correctly.
 > - `WALLORA_SCREENSHOT_SECONDS` waits real time before a screenshot, so fade-ins and web pages are captured.
 > - `tools/wallora-compat/compat.py` renders every subscribed Workshop wallpaper and reports which kinds of
 >   problems affect how many of them.
