@@ -1,7 +1,7 @@
 # Maintainer: kuroamescript <357865760+kuroamescript@users.noreply.github.com>
 # Fork of linux-wallpaperengine (Alexis Maiquez) used by Wallora.
 pkgname=wallora-renderer
-pkgver=0.5.1
+pkgver=0.6.0
 pkgrel=1
 pkgdesc="Wallpaper Engine renderer for Linux used by Wallora (fork of linux-wallpaperengine with puppet animation)"
 arch=('x86_64')
