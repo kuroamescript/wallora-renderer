@@ -57,6 +57,8 @@ public:
 	/** The script's thisLayer, owned by m_layerObjects */
 	JSValue layer;
 	bool initialized = false;
+	/** Whether the script has heard the media state since its init, so it gets every part once */
+	bool heardMedia = false;
     };
     struct JSObjectAdapters {
 	std::unique_ptr<Adapters::ScriptableObjectAdapter> object;
@@ -176,7 +178,12 @@ private:
 
     void installBuiltins ();
 
-    void notifyMediaUpdate (const Media::MediaSource::MediaInfo& media);
+    /**
+     * Sends scripts the media events whose part changed
+     *
+     * @param coverChanged Whether the cover is another one, so mediaThumbnailChanged goes out
+     */
+    void notifyMediaUpdate (const Media::MediaSource::MediaInfo& media, bool coverChanged);
 
     // Installs globalThis.__layers and related helpers. Called lazily.
     void ensureLayerRegistry ();
@@ -215,6 +222,8 @@ private:
 
     /** The colours of the current cover, nothing while there is none or it cannot be read */
     std::optional<Media::CoverColors> m_coverColors = std::nullopt;
+    /** The media state scripts heard last */
+    std::optional<Media::MediaSource::MediaInfo> m_lastMedia = std::nullopt;
 
     ScriptLayerHandle m_nextLayerId = 1;
     bool m_layerRegistryReady = false;

@@ -35,6 +35,7 @@
 #include <sstream>
 #include <string_view>
 #include <sys/wait.h>
+#include <tuple>
 #include <unistd.h>
 #include <vector>
 
@@ -271,14 +272,13 @@ ScriptEngine::ScriptEngine (Wallpapers::CScene& scene, Media::MediaSource& media
     this->m_coverColors = this->readCoverColors ();
     this->m_unregisterMediaUpdateCallback
 	= mediaSource.addMetadataListener ([this] (const Media::MediaSource::MediaInfo& info) {
-	      this->notifyMediaUpdate (info);
+	      this->notifyMediaUpdate (info, false);
 	  });
 
     this->m_unregisterAlbumArtUpdateCallback
 	= mediaSource.addAlbumArtListener ([this] (const Media::MediaSource::MediaInfo& info) {
 	      this->m_coverColors = this->readCoverColors ();
-	      // TODO: SEPARATE THESE INTO THEIR OWN UPDATES SO JS ONLY RECEIVES THE MEANINGFUL UPDATES
-	      this->notifyMediaUpdate (info);
+	      this->notifyMediaUpdate (info, true);
 	  });
 
     this->m_runtime = JS_NewRuntime ();
@@ -887,8 +887,18 @@ std::optional<Media::CoverColors> ScriptEngine::readCoverColors () const {
     return std::nullopt;
 }
 
-void ScriptEngine::notifyMediaUpdate (const Media::MediaSource::MediaInfo& media) {
+void ScriptEngine::notifyMediaUpdate (const Media::MediaSource::MediaInfo& media, bool coverChanged) {
     JSContext* ctx = this->m_context;
+    // the position changes every two seconds while a song plays: a title that slides in on mediaPropertiesChanged
+    // started over each time
+    const auto& last = this->m_lastMedia;
+    const bool properties
+	= !last || last->title != media.title || last->artist != media.artist || last->album != media.album;
+    const bool playback = !last || last->playbackState != media.playbackState;
+    const bool timeline = !last || last->position != media.position || last->duration != media.duration;
+    const bool thumbnail = !last || coverChanged;
+
+    this->m_lastMedia = media;
 
     // without a cover: dark greys, with white readable on them
     const auto colors = this->m_coverColors.value_or (
@@ -932,20 +942,32 @@ void ScriptEngine::notifyMediaUpdate (const Media::MediaSource::MediaInfo& media
     JS_SetPropertyStr (ctx, mediaThumbnailEvent, "highContrastColor", highContrastColor);
     JS_SetPropertyStr (ctx, mediaThumbnailEvent, "textColor", textColor);
 
-    const std::pair<const char*, JSValue> events[] = {
-	{ "mediaPropertiesChanged", propertiesEvent },
-	{ "mediaPlaybackChanged", playbackEvent },
-	{ "mediaTimelineChanged", mediaTimelineEvent },
-	{ "mediaThumbnailChanged", mediaThumbnailEvent },
+    const std::tuple<const char*, JSValue, bool> events[] = {
+	{ "mediaPropertiesChanged", propertiesEvent, properties },
+	{ "mediaPlaybackChanged", playbackEvent, playback },
+	{ "mediaTimelineChanged", mediaTimelineEvent, timeline },
+	{ "mediaThumbnailChanged", mediaThumbnailEvent, thumbnail },
     };
 
     for (size_t index = 0; index < this->m_moduleOrder.size (); index++) {
 	auto& module = *this->m_moduleOrder[index];
 
+	// a script hears of the media after its init, then everything once
+	if (!module.initialized) {
+	    continue;
+	}
+
+	const bool fresh = !module.heardMedia;
+
+	module.heardMedia = true;
 	// a handler changes its own layer through thisLayer, as update () does
 	this->enterModule (module);
 
-	for (auto [name, event] : events) {
+	for (auto [name, event, changed] : events) {
+	    if (!changed && !fresh) {
+		continue;
+	    }
+
 	    const JSValue result = this->call (module.module, 1, &event, name);
 
 	    // logging takes the exception, a left over one would show up as the next script's error

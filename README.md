@@ -72,6 +72,9 @@
 >   `%C3%B6` in the cover's address, which was taken literally, so the cover stayed empty.
 > - `mediaTimelineChanged` gives `position` and `duration` in seconds; they were microseconds, so a script showing
 >   the time played showed hours of nonsense.
+> - Media events go out only when their part changed: every position update (every two seconds while a song
+>   plays) sent all four, so a song title that slides in on `mediaPropertiesChanged` started over and over. A script
+>   hears the whole media state once, after its `init ()`.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.
