@@ -26,6 +26,8 @@ protected:
     );
 
     std::optional<std::string> m_currentPlayer = std::nullopt;
+    /** The player whose song was asked for last */
+    std::optional<std::string> m_metadataPlayer = std::nullopt;
 
     DBusConnection* m_connection;
 };

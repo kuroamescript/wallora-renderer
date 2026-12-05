@@ -100,6 +100,8 @@
 > - The media player is asked for its position every two seconds as intended: it was asked on every frame, with a
 >   call that blocks up to 25 seconds when the player hangs. When the player quits, the renderer stops asking instead
 >   of logging an error and losing memory on every frame.
+> - A player that starts playing after the renderer did is asked for its song: players that only announce that they
+>   play (Chromium, mpv) left title, artist, cover and length empty until the next song.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

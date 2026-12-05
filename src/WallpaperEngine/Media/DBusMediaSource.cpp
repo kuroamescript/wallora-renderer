@@ -225,6 +225,12 @@ void DBusMediaSource::update () {
 
     while (dbus_connection_dispatch (this->m_connection) == DBUS_DISPATCH_DATA_REMAINS)
 	;
+
+    // a player that starts playing sends its state, not always its song (Chromium, mpv): ask for it, out here as the
+    // call blocks, so the title and cover don't stay empty until the next song
+    if (this->m_currentPlayer.has_value () && this->m_currentPlayer != this->m_metadataPlayer) {
+	this->initialStatusFetch ();
+    }
 }
 
 DBusMessage* DBusMediaSource::dbusMessage (
@@ -317,6 +323,8 @@ void DBusMediaSource::detectPlayer () {
 }
 
 void DBusMediaSource::initialStatusFetch () {
+    this->m_metadataPlayer = this->m_currentPlayer;
+
     if (this->m_currentPlayer.has_value () == false) {
 	return;
     }
