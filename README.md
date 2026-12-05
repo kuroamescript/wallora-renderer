@@ -107,8 +107,8 @@
 >   plays once starts over when played after its end, and one marked `startpaused` on a layer waits for a script.
 > - An album cover that exists but cannot be opened (the browser deletes it while it is read, or it has no read
 >   rights) no longer ends the renderer: opening it failed with an error the media code did not catch.
-> - With no player playing, a paused one is taken, as in Wallpaper Engine: scripts hear its song and that it is
->   paused, and its cover shows. A player that does not answer no longer hides the others.
+> - With no player playing, a paused one is taken, as in Wallpaper Engine: its cover shows and scripts hear that it is
+>   paused. A player that does not answer no longer hides the others.
 > - Scripts get `applyUserProperties` once after their `init`, with the values of all user properties, as in
 >   Wallpaper Engine. Wallpapers that start the song picked in their settings this way (music pickers) play it now.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
