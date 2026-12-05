@@ -583,6 +583,7 @@ if(BUILD_TESTING)
         src/WallpaperEngine/Testing/Harnesses/RenderHarness.h
         src/WallpaperEngine/Testing/Cases/MouseCoordinates.cpp
         src/WallpaperEngine/Testing/Cases/NoiseUtils.cpp
+        src/WallpaperEngine/Testing/Cases/ObjectTransform.cpp
         src/WallpaperEngine/Testing/Cases/PropertyParser.cpp
         src/WallpaperEngine/Testing/Cases/ScriptRuntimes.cpp
         src/WallpaperEngine/Testing/Cases/ScriptVectors.cpp

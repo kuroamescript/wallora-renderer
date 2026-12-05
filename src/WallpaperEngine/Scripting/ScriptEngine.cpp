@@ -270,11 +270,18 @@ WallpaperEngine::Scripting::takeOverTimeline (DynamicValue& value, std::function
     // jumping to the render time, which counts from the program's start
     // the value outlives the playback: both belong to the scene, and only the scene's scripts and frames read it
     auto playback = std::make_shared<Render::TextureAnimation> (
-	std::vector<double> (frames, 1.0 / animation.fps), [&value, renderTime = std::move (renderTime)] {
+	std::vector<double> (frames, 1.0 / animation.fps),
+	[&value, renderTime = std::move (renderTime)] {
 	    const auto start = value.getAnimationStart ();
 	    return start.has_value () ? renderTime () - *start : 0.0;
-	}
+	},
+	animation.mode == Data::Model::KeyframeAnimation::Mode::Single
     );
+
+    // a timeline that starts paused waits on its first frame for the script's play ()
+    if (animation.startPaused) {
+	playback->stop ();
+    }
 
     // the property follows the script's playback from now on, single and mirror mode run on from its time
     value.setAnimationClock ([playback] { return static_cast<float> (playback->elapsed ()); });
@@ -560,6 +567,8 @@ ScriptLayerHandle ScriptEngine::createLayerScript (
 	<< "  var __id = " << id << ";\n"
 	<< "  var __props = Object.assign({}, globalThis.__layerSeedProps || {});\n"
 	<< "  var thisLayer = { text: String(globalThis.__layerSeedText || '') };\n"
+	// the global one is the layer of the module that ran last
+	<< "  var thisObject = thisLayer;\n"
 	<< "  var thisScene = {\n"
 	<< "    get time()        { var c = globalThis.__sceneCtx; return c ? c.time : 0; },\n"
 	<< "    get currentTime() { var c = globalThis.__sceneCtx; return c ? c.time : 0; },\n"
@@ -585,6 +594,8 @@ ScriptLayerHandle ScriptEngine::createLayerScript (
 	<< "    };\n"
 	<< "    return builder;\n"
 	<< "  }\n"
+	// the script gets a scope of its own, so it may declare thisLayer, thisObject, thisScene or engine itself
+	<< "  (function() {\n"
 	<< body
 	<< "\n"
 	// `_tick` wraps the user's `update()` so both WE text conventions work:
@@ -606,6 +617,7 @@ ScriptLayerHandle ScriptEngine::createLayerScript (
 	<< "              : null,\n"
 	<< "    _scriptProperties: (typeof scriptProperties !== 'undefined') ? scriptProperties : __props\n"
 	<< "  };\n"
+	<< "  })();\n"
 	<< "})();\n";
 
     const std::string evalScript = wrapper.str ();
@@ -758,6 +770,8 @@ JSValue ScriptEngine::call (JSValue module, int argc, JSValue argv[], const char
 void ScriptEngine::enterModule (LoadedModule& module) {
     this->m_runningModule = &module;
     JS_SetPropertyStr (this->m_context, this->m_globalThis, "thisLayer", JS_DupValue (this->m_context, module.layer));
+    // the object the script's property belongs to: its layer, as effect and material scripts do not run yet
+    JS_SetPropertyStr (this->m_context, this->m_globalThis, "thisObject", JS_DupValue (this->m_context, module.layer));
 }
 
 void ScriptEngine::runInit (LoadedModule& module) {

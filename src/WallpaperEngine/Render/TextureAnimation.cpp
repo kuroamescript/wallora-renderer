@@ -7,9 +7,9 @@
 
 using namespace WallpaperEngine::Render;
 
-TextureAnimation::TextureAnimation (std::vector<double> frameTimes, std::function<double ()> clock) :
+TextureAnimation::TextureAnimation (std::vector<double> frameTimes, std::function<double ()> clock, const bool once) :
     m_frameTimes (std::move (frameTimes)), m_clock (std::move (clock)),
-    m_duration (std::accumulate (m_frameTimes.begin (), m_frameTimes.end (), 0.0)) { }
+    m_duration (std::accumulate (m_frameTimes.begin (), m_frameTimes.end (), 0.0)), m_once (once) { }
 
 double TextureAnimation::elapsed () const {
     if (this->m_joined) {
@@ -70,6 +70,14 @@ void TextureAnimation::setFrame (size_t frame) {
 
 void TextureAnimation::play () {
     this->detach ();
+
+    // played to its end, it starts over: icons that flash on every song call play () each time
+    if (this->m_once && this->m_rate > 0.0 && this->elapsed () >= this->m_duration) {
+	this->m_offset = 0.0;
+	this->m_since = this->m_clock ();
+	this->m_playing = true;
+	return;
+    }
 
     if (this->m_playing) {
 	return;

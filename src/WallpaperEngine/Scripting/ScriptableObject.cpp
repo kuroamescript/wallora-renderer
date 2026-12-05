@@ -48,5 +48,6 @@ void ScriptableObject::registerProperty (const std::string& name, DynamicValue& 
 	return;
     }
 
+    value.markScriptable ();
     this->getScene ().getScriptEngine ().queueScript (inserted.first->second.key, inserted.first->second.value, *this);
 }

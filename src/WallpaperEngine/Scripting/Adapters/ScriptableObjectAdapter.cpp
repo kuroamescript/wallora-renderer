@@ -164,7 +164,10 @@ JSValue scriptableobject_get_texture_animation (JSContext* ctx, JSValueConst thi
     return WallpaperEngine::Scripting::newTextureAnimation (ctx, image->getTextureAnimation ());
 }
 
-/** thisLayer.getAnimation (name): plays, pauses or picks a frame of one of the layer's timeline animations */
+/**
+ * thisLayer.getAnimation (name): plays, pauses or picks a frame of one of the layer's timeline animations; without a
+ * name, of the timeline of the property the running script belongs to (thisObject.getAnimation ().play ())
+ */
 JSValue scriptableobject_get_animation (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
     auto& engine = WallpaperEngine::Scripting::engineOf (ctx);
     const auto* object = engine.getAdapters ().object->toObject (this_val);
@@ -174,17 +177,18 @@ JSValue scriptableobject_get_animation (JSContext* ctx, JSValueConst this_val, i
     }
 
     const char* name = argc > 0 && JS_IsString (argv[0]) ? JS_ToCString (ctx, argv[0]) : nullptr;
-
-    if (name == nullptr) {
-	return JS_NULL;
-    }
-
-    ScopeGuard guard ([ctx, name] { JS_FreeCString (ctx, name); });
+    ScopeGuard guard ([ctx, name] {
+	if (name != nullptr) {
+	    JS_FreeCString (ctx, name);
+	}
+    });
+    const auto* running = engine.getRunningModule ();
+    const auto* own = name == nullptr && running != nullptr ? &running->value : nullptr;
 
     for (const auto& entry : object->getProperties () | std::views::values) {
 	const auto& animation = entry.value.getAnimation ();
 
-	if (animation == nullptr || animation->name != name) {
+	if (animation == nullptr || (name != nullptr ? animation->name != name : &entry.value != own)) {
 	    continue;
 	}
 
@@ -193,7 +197,9 @@ JSValue scriptableobject_get_animation (JSContext* ctx, JSValueConst this_val, i
 
 	if (!JS_IsException (result)) {
 	    JS_DefinePropertyValueStr (ctx, result, "fps", JS_NewFloat64 (ctx, animation->fps), JS_PROP_ENUMERABLE);
-	    JS_DefinePropertyValueStr (ctx, result, "name", JS_NewString (ctx, name), JS_PROP_ENUMERABLE);
+	    JS_DefinePropertyValueStr (
+		ctx, result, "name", JS_NewString (ctx, animation->name.c_str ()), JS_PROP_ENUMERABLE
+	    );
 	}
 
 	return result;

@@ -48,6 +48,12 @@ CObject::ResolvedTransform CObject::localTransform (const Object& object) {
     } else if (object.is<Text> ()) {
 	const auto* text = object.as<Text> ();
 	scale = text->scale->value->getVec3 ();
+    } else if (object.is<Particle> ()) {
+	// the values the particles draw with, which scripts change; the group values parsed from the same keys do not
+	// follow them
+	const auto* particle = object.as<Particle> ();
+	scale = particle->scale->value->getVec3 ();
+	angle = particle->angles->value->getVec3 ().z;
     } else {
 	scale = object.groupScale->value->getVec3 ();
 	angle = object.groupAngles->value->getVec3 ().z;

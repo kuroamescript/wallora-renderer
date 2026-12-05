@@ -140,3 +140,21 @@ TEST_CASE ("Scripts drive a texture animation") {
     JS_FreeContext (context);
     JS_FreeRuntime (runtime);
 }
+
+TEST_CASE ("An animation that plays once starts over when played after its end") {
+    double now = 0.0;
+    TextureAnimation once { { 0.25, 0.25, 0.25 }, [&now] { return now; }, true };
+    TextureAnimation looping { { 0.25, 0.25, 0.25 }, [&now] { return now; } };
+
+    now = 2.0;
+    once.play ();
+    looping.play ();
+    // the one that plays once reached its end long ago and starts over, the looping one plays on
+    CHECK (once.elapsed () == 0.0);
+    CHECK (looping.elapsed () == 2.0);
+
+    now = 2.5;
+    once.play ();
+    // still playing, it goes on
+    CHECK (once.elapsed () == 0.5);
+}

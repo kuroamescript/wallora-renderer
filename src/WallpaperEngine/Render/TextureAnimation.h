@@ -15,8 +15,9 @@ public:
     /**
      * @param frameTimes How long each frame shows, in seconds
      * @param clock The scene time, in seconds
+     * @param once If it plays once and stays on its end (a timeline in single mode): play () then starts it over
      */
-    TextureAnimation (std::vector<double> frameTimes, std::function<double ()> clock);
+    TextureAnimation (std::vector<double> frameTimes, std::function<double ()> clock, bool once = false);
 
     /** @return Seconds into the animation, from 0 up to its duration */
     [[nodiscard]] double getPosition () const;
@@ -48,6 +49,7 @@ private:
     std::vector<double> m_frameTimes;
     std::function<double ()> m_clock;
     double m_duration = 0.0;
+    bool m_once = false;
     bool m_joined = true;
     bool m_playing = true;
     double m_rate = 1.0;

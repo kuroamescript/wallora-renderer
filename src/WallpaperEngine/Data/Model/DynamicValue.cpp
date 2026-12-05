@@ -332,6 +332,8 @@ std::optional<float> DynamicValue::getAnimationStart () const { return this->m_a
 
 void DynamicValue::setAnimationClock (std::function<float ()> clock) { this->m_animationClock = std::move (clock); }
 
+void DynamicValue::markScriptable () { this->m_scriptable = true; }
+
 void DynamicValue::advanceAnimations (const float seconds) {
     for (auto* value : animatedValues ()) {
 	value->applyAnimation (seconds);
@@ -343,7 +345,11 @@ void DynamicValue::applyAnimation (const float seconds) {
 	this->m_animationStart = seconds;
     }
 
-    const float time = this->m_animationClock ? this->m_animationClock () : seconds - *this->m_animationStart;
+    // a timeline that starts paused shows its first frame until a script plays it; on a value no script here reaches
+    // (an effect constant) it runs as before, or nothing would ever start it
+    const float time = this->m_animationClock                  ? this->m_animationClock ()
+	: this->m_scriptable && this->m_animation->startPaused ? 0.0f
+							       : seconds - *this->m_animationStart;
     const auto value = this->m_animation->sample (time, this->m_vec4);
 
     switch (this->m_type) {

@@ -91,6 +91,7 @@ std::shared_ptr<const KeyframeAnimation> parseAnimation (const json& data) {
     if (const auto options = data.find ("options"); options != data.end () && options->is_object ()) {
 	const auto mode = options->find ("mode");
 	const auto wrapLoop = options->find ("wraploop");
+	const auto startPaused = options->find ("startpaused");
 	const std::string modeName = mode != options->end () && mode->is_string () ? mode->get<std::string> () : "";
 
 	result->fps = std::max (number (*options, "fps", result->fps), 1.0f);
@@ -99,6 +100,7 @@ std::shared_ptr<const KeyframeAnimation> parseAnimation (const json& data) {
 	    : modeName == "mirror"        ? KeyframeAnimation::Mode::Mirror
 					  : KeyframeAnimation::Mode::Single;
 	result->wrapLoop = wrapLoop != options->end () && wrapLoop->is_boolean () && wrapLoop->get<bool> ();
+	result->startPaused = startPaused != options->end () && startPaused->is_boolean () && startPaused->get<bool> ();
 
 	if (const auto name = options->find ("name"); name != options->end () && name->is_string ()) {
 	    result->name = name->get<std::string> ();

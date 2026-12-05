@@ -88,7 +88,7 @@ public:
     JSContext* getContext () const { return m_context; }
     JSValue getGlobalThis () const { return m_globalThis; }
     LoadedModule* getRunningModule () const { return m_runningModule; }
-    /** Makes the module the running one: its scriptProperties and its thisLayer */
+    /** Makes the module the running one: its scriptProperties, its thisLayer and thisObject */
     void enterModule (LoadedModule& module);
     JSValue dynamicToJs (DynamicValue& value) const;
     /** A new Vec2, Vec3 or Vec4 script object, by the number of components */

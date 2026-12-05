@@ -40,6 +40,8 @@ struct KeyframeAnimation {
     bool wrapLoop = false;
     /** What scripts call the animation (thisLayer.getAnimation ("opacity")) */
     std::string name;
+    /** Waits on its first frame until a script plays it */
+    bool startPaused = false;
 
     /**
      * @param seconds Time since the animation started

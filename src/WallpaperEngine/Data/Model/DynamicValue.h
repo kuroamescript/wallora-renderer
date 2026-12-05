@@ -155,6 +155,11 @@ public:
      */
     void setAnimationClock (std::function<float ()> clock);
     /**
+     * Marks the value as one scripts here reach (a layer property): a timeline that starts paused waits for one of
+     * them. Values no script reaches yet (effect and material constants) play such a timeline as before
+     */
+    void markScriptable ();
+    /**
      * Moves every animated value to the given time, once per frame
      *
      * @param seconds The current render time
@@ -188,5 +193,6 @@ private:
     /** Render time of the first frame this value was animated in */
     std::optional<float> m_animationStart = std::nullopt;
     std::function<float ()> m_animationClock = nullptr;
+    bool m_scriptable = false;
 };
 }

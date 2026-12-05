@@ -102,6 +102,9 @@
 >   of logging an error and losing memory on every frame.
 > - A player that starts playing after the renderer did is asked for its song: players that only announce that they
 >   play (Chromium, mpv) left title, artist, cover and length empty until the next song.
+> - `thisObject` works in property scripts, and `getAnimation ()` without a name controls the timeline of the
+>   property the script belongs to (play and pause icons that flash when a song starts or stops). A timeline that
+>   plays once starts over when played after its end, and one marked `startpaused` on a layer waits for a script.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

@@ -161,3 +161,46 @@ TEST_CASE ("A timeline a script takes over before its first frame starts with th
     DynamicValue::advanceAnimations (60.25f);
     CHECK (value->getFloat () == Approx (0.75f).margin (1e-4));
 }
+
+TEST_CASE ("A timeline that starts paused waits on its first frame until a script plays it") {
+    const JSON data = JSON::parse (R"({
+	"value": 0,
+	"animation": {
+	    "c0": [ { "frame": 0, "value": 0 }, { "frame": 15, "value": 1 }, { "frame": 30, "value": 0 } ],
+	    "options": { "fps": 30, "length": 30, "mode": "single", "startpaused": true }
+	}
+    })");
+
+    const auto value = DynamicValueParser::parse (data, {}, false);
+    // a layer property, which scripts here reach; no script here plays an effect constant's timeline yet, so that
+    // one still runs
+    const auto constant = DynamicValueParser::parse (data, {}, false);
+    value->markScriptable ();
+    double now = 70.0;
+
+    DynamicValue::advanceAnimations (70.0f);
+    now = 70.5;
+    DynamicValue::advanceAnimations (70.5f);
+    CHECK (value->getFloat () == Approx (0.0f).margin (1e-4));
+    CHECK (constant->getFloat () == Approx (1.0f).margin (1e-4));
+
+    const auto playback = WallpaperEngine::Scripting::takeOverTimeline (*value, [&now] { return now; });
+    now = 71.0;
+    DynamicValue::advanceAnimations (71.0f);
+    CHECK (value->getFloat () == Approx (0.0f).margin (1e-4));
+
+    playback->play ();
+    now = 71.25;
+    DynamicValue::advanceAnimations (71.25f);
+    CHECK (value->getFloat () == Approx (0.5f).margin (1e-4));
+
+    // played to its end it stays there, and the next play () starts it over: a play icon flashes on every song
+    now = 73.0;
+    DynamicValue::advanceAnimations (73.0f);
+    CHECK (value->getFloat () == Approx (0.0f).margin (1e-4));
+
+    playback->play ();
+    now = 73.5;
+    DynamicValue::advanceAnimations (73.5f);
+    CHECK (value->getFloat () == Approx (1.0f).margin (1e-4));
+}
