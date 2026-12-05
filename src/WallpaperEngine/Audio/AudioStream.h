@@ -181,8 +181,10 @@ private:
     void readPackets ();
     /**
      * Read thread only: reads from the beginning again, the audio thread resets the decoder before its next packet
+     *
+     * @return false if the file cannot seek back
      */
-    void seekToStart ();
+    bool seekToStart ();
     /**
      * Initializes queues and ffmpeg resampling
      */

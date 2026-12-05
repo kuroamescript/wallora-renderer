@@ -93,6 +93,8 @@
 >   `thisLayer` was the new layer from then on.
 > - A sound file that breaks off while playing ends there: the sound counted as playing forever, and its layer never
 >   went on to the next file.
+> - A repeating sound that has nothing to play, or whose file cannot seek back (`.m4a`), ends instead of reading its
+>   end over and over on a whole CPU core.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

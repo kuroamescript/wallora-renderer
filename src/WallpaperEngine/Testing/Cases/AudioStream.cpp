@@ -44,9 +44,9 @@ public:
     [[nodiscard]] int getChannels () const override { return 2; }
 };
 
-/** A tenth of a second of 16 bit mono PCM as a WAV file */
-std::string wav () {
-    const std::string samples (4800 * 2, '\x10');
+/** A tenth of a second (or the given number of samples) of 16 bit mono PCM as a WAV file */
+std::string wav (const size_t count = 4800) {
+    const std::string samples (count * 2, '\x10');
     std::ostringstream out;
     const auto write
 	= [&out] (const uint32_t value, const int bytes) { out.write (reinterpret_cast<const char*> (&value), bytes); };
@@ -203,6 +203,24 @@ TEST_CASE ("A sound that breaks off ends, also a repeating one") {
 	// still playing, its sound layer would never go on to its next file
 	CHECK_FALSE (stream.isPlaying ());
     }
+}
+
+TEST_CASE ("A repeating sound with nothing to play ends instead of reading its end forever") {
+    ApplicationContext context (1, const_cast<char**> (streamArgv));
+    context.state.general.keepRunning = true;
+    FullScreenDetector fullscreen (context);
+    AudioPlayingDetector detector (context, fullscreen);
+    PlaybackRecorder recorder;
+    SilentDriver driver (context, detector, recorder);
+    AudioContext audio (driver);
+    AudioStream stream (audio, std::make_shared<std::istringstream> (wav (0)));
+
+    stream.setRepeat (true);
+    // starts over even if the read thread already reached the end
+    stream.setPlaying (true);
+    playToEnd (stream);
+
+    CHECK_FALSE (stream.isPlaying ());
 }
 
 TEST_CASE ("A layer's volume scales the overall volume") {

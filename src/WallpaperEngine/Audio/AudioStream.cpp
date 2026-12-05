@@ -376,6 +376,9 @@ void AudioStream::readPackets () {
     SDL_mutex* waitMutex = SDL_CreateMutex ();
     AVPacket* packet = av_packet_alloc ();
     int ret = 0;
+    // a repeating sound starts over only after it played something: a file with nothing to play, or one that cannot
+    // seek back, read its end over and over on a whole core
+    bool queuedSinceStart = false;
 
     if (waitMutex == nullptr || packet == nullptr) {
 	sLog.exception ("Cannot set up the audio read thread");
@@ -393,6 +396,7 @@ void AudioStream::readPackets () {
 	    SDL_UnlockMutex (this->m_queue->mutex);
 
 	    this->seekToStart ();
+	    queuedSinceStart = false;
 	    this->m_ended = false;
 	    // last: the audio thread decodes again once this is cleared
 	    this->m_restart = false;
@@ -422,8 +426,8 @@ void AudioStream::readPackets () {
 	}
 
 	if (ret == AVERROR_EOF) {
-	    if (this->isRepeat ()) {
-		this->seekToStart ();
+	    if (this->isRepeat () && queuedSinceStart && this->seekToStart ()) {
+		queuedSinceStart = false;
 	    } else {
 		this->m_ended = true;
 	    }
@@ -434,6 +438,7 @@ void AudioStream::readPackets () {
 
 	// TODO: PROPERLY IMPLEMENT THIS
 	if (ret >= 0 && packet->stream_index == this->m_audioStream) {
+	    queuedSinceStart = true;
 	    this->queuePacket (packet);
 	} else {
 	    av_packet_unref (packet);
@@ -444,9 +449,11 @@ void AudioStream::readPackets () {
     SDL_DestroyMutex (waitMutex);
 }
 
-void AudioStream::seekToStart () {
-    avformat_seek_file (this->m_formatContext, this->m_audioStream, 0, 0, 0, ~AVSEEK_FLAG_FRAME);
+bool AudioStream::seekToStart () {
+    const bool sought
+	= avformat_seek_file (this->m_formatContext, this->m_audioStream, 0, 0, 0, ~AVSEEK_FLAG_FRAME) >= 0;
     this->m_flushDecoder = true;
+    return sought;
 }
 
 AVCodecContext* AudioStream::getContext () const { return this->m_context; }
