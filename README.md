@@ -89,6 +89,8 @@
 >   broken length no longer asks for more memory than there is.
 > - `setTimeout` and `setInterval` callbacks run as the script that set them: `thisLayer` was whichever layer's
 >   script ran last.
+> - A script that calls `thisScene.createLayer ()` for a layer with scripts of its own goes on as itself:
+>   `thisLayer` was the new layer from then on.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

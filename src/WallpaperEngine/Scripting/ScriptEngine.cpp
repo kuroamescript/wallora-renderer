@@ -844,8 +844,14 @@ void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentVal
 
     // the module's top level already runs as this layer's script: createScriptProperties ().finish () reads the
     // running module's stored values
+    LoadedModule* caller = this->m_runningModule;
     this->enterModule (module);
     module.module = this->evalModule (*source, key);
+
+    // a script whose thisScene.createLayer () got here goes on as itself, not as the new layer's script
+    if (caller != nullptr) {
+	this->enterModule (*caller);
+    }
 }
 
 JSValue ScriptEngine::getLayer (ScriptableObject& object) {
