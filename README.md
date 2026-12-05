@@ -78,6 +78,9 @@
 > - Several scenes in one renderer (several screens, a playlist) keep their script objects apart: video and sprite
 >   animation objects kept the class numbers of the first scene, which the next scene handed out again to its layers
 >   and its `engine` object, so layers and videos lost their properties and methods, and closing the scene crashed.
+> - Scripts get a 2D scene's camera from the canvas' lower left corner in every scene, also where the editor left the
+>   camera away from `0 0 0`: there the camera swing shifted the whole scene, and handing back what
+>   `getCameraTransforms ()` gave moved it by twice the camera's height.
 > - Sound layers are script layers: `play`, `stop` and `isPlaying` (music pickers, voices on click). Sounds marked
 >   `startsilent` wait for a script instead of all playing at once, and a sound played to its end can be played
 >   again.

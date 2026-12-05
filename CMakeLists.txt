@@ -566,6 +566,7 @@ if(BUILD_TESTING)
         ${COMMON_SOURCES}
 
         src/WallpaperEngine/Testing/Cases/AudioStream.cpp
+        src/WallpaperEngine/Testing/Cases/Camera.cpp
         src/WallpaperEngine/Testing/Cases/ColorBuilder.cpp
         src/WallpaperEngine/Testing/Cases/CoverColors.cpp
         src/WallpaperEngine/Testing/Cases/DynamicValueParser.cpp

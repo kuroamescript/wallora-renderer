@@ -16,6 +16,13 @@ using namespace WallpaperEngine::Data::Model;
 
 class Camera {
 public:
+    /** Where a camera is and looks */
+    struct Transforms {
+	glm::vec3 eye;
+	glm::vec3 center;
+	glm::vec3 up;
+    };
+
     Camera (Wallpapers::CScene& scene, const SceneData::Camera& camera);
     ~Camera ();
 
@@ -25,6 +32,16 @@ public:
      * Wallpaper Engine gives them to scripts, where a 2D camera's eye is the canvas' lower left corner
      */
     void setTransforms (const glm::vec3& eye, const glm::vec3& center, const glm::vec3& up);
+    /**
+     * The look-at matrix of a 2D scene whose camera a script moved. Scripts count from the canvas' lower left corner
+     * with y up, where eye 0 0 0 shows the scene as it is, whatever eye the scene file gives
+     *
+     * @param sceneEye The eye the scene file gives, which the projection carries
+     * @param script The camera the script asks for
+     * @param size The canvas' width and height
+     */
+    [[nodiscard]] static glm::mat4
+    orthogonalLookAt (const glm::vec3& sceneEye, const Transforms& script, const glm::vec2& size);
 
     [[nodiscard]] const glm::vec3& getCenter () const;
     [[nodiscard]] const glm::vec3& getEye () const;
