@@ -123,15 +123,18 @@ SDLAudioDriver::SDLAudioDriver (
 }
 
 SDLAudioDriver::~SDLAudioDriver () {
-    if (!this->m_initialized) {
-	return;
-    }
-
-    if (this->m_deviceID != 0) {
+    if (this->m_initialized) {
+	// no more audio callbacks after this
 	SDL_CloseAudioDevice (this->m_deviceID);
+	SDL_QuitSubSystem (SDL_INIT_AUDIO);
     }
 
-    SDL_QuitSubSystem (SDL_INIT_AUDIO);
+    // buffers of streams nobody removed; the streams belong to their owners
+    for (const auto* buffer : this->m_streams | std::views::values) {
+	delete buffer;
+    }
+
+    SDL_DestroyMutex (this->m_streamListMutex);
 }
 
 int SDLAudioDriver::addStream (AudioStream* stream) {

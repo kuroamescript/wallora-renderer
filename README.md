@@ -57,6 +57,7 @@
 > - Audio fixes: mono files no longer overflow the resampling buffer, streams no longer share one decoder
 >   position, the last packet of a sound is played, and the audio thread never waits for a file to be read.
 >   Removing a sound waits until the mixer is done with it and frees its buffers.
+> - A freed sound closes its file and frees its reader: every sound left an open file or memory behind.
 > - Native script functions no longer take `this` on trust: calling one with another object as `this` corrupted
 >   memory.
 > - On Wayland the wallpaper registers its layer as `desktop`, so KDE's "Show Desktop" and "Peek at Desktop" keep

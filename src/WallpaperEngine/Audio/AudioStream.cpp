@@ -135,7 +135,15 @@ AudioStream::~AudioStream () {
     delete this->m_queue;
 
     if (this->m_formatContext != nullptr) {
-	avformat_free_context (this->m_formatContext);
+	// ffmpeg closes the files it opened, but leaves our own reader (m_buffer) to us
+	AVIOContext* ownReader = this->m_buffer != nullptr ? this->m_formatContext->pb : nullptr;
+
+	avformat_close_input (&this->m_formatContext);
+
+	if (ownReader != nullptr) {
+	    av_freep (&ownReader->buffer);
+	    avio_context_free (&ownReader);
+	}
     }
 
     if (this->m_context != nullptr) {

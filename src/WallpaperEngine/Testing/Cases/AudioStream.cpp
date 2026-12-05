@@ -3,6 +3,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -145,4 +147,34 @@ TEST_CASE ("Removing a sound waits for the mixer") {
 
     CHECK (removed);
     CHECK (driver.getStreams ().empty ());
+}
+
+TEST_CASE ("Sounds read from a file give the file back") {
+    ApplicationContext context (1, const_cast<char**> (streamArgv));
+    context.state.general.keepRunning = true;
+    FullScreenDetector fullscreen (context);
+    AudioPlayingDetector detector (context, fullscreen);
+    PlaybackRecorder recorder;
+    SilentDriver driver (context, detector, recorder);
+    AudioContext audio (driver);
+    const auto path = std::filesystem::temp_directory_path () / "linux-wallpaperengine-audiostream-test.wav";
+    const auto openFiles = [] {
+	return std::distance (
+	    std::filesystem::directory_iterator ("/proc/self/fd"), std::filesystem::directory_iterator {}
+	);
+    };
+
+    std::ofstream (path, std::ios::binary) << wav ();
+
+    const auto before = openFiles ();
+
+    // one file left open per sound would add up
+    for (int i = 0; i < 5; i++) {
+	AudioStream stream (audio, path.string ());
+	playToEnd (stream);
+    }
+
+    CHECK (openFiles () == before);
+
+    std::filesystem::remove (path);
 }
