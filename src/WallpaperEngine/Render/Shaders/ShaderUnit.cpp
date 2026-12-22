@@ -918,11 +918,11 @@ const std::string& ShaderUnit::compile () {
     }
 
     // this should be the rest of the shader
-    this->m_final += this->balancePreprocessorConditionals (
-	this->applyWritableVaryingCompatibility (this->applyPackedArrayIndexCompatibility (this->applyFragmentTexCoordCompatibility (
+    this->m_final += this->balancePreprocessorConditionals (this->applyWritableVaryingCompatibility (
+	this->applyPackedArrayIndexCompatibility (this->applyFragmentTexCoordCompatibility (
 	    this->applyLinkedVaryingDeclarations (this->applyLinkedVaryingCompatibility (this->m_preprocessed))
-	)))
-    );
+	))
+    ));
 
     // the pass itself handles shader compilation, the unit doesn't have enough information for this step
     return this->m_final;
