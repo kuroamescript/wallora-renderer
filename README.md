@@ -16,6 +16,9 @@
 >   ([#628](https://github.com/Almamu/linux-wallpaperengine/issues/628)), and Chromium no longer waits for the
 >   desktop keyring.
 > - Shaders that drivers reject because of implicit vector casts HLSL allows (e.g. NVIDIA C7011) are accepted.
+> - Particles draw again with Wallpaper Engine's assets of December 2026: an `#include` inside an `#if` block only
+>   counts when the block is active. Headers of features that are switched off (soft blending) were built in anyway
+>   and broke the shader ([#763](https://github.com/Almamu/linux-wallpaperengine/pull/763)).
 > - Workshop JSON files with trailing commas load, virtual files are rewound on every open, and text layer scripts
 >   can use module imports (`import * as WEMath from 'WEMath'`).
 > - Workshop presets (saved settings for another wallpaper, `"dependency"` in project.json) play: the host's project
