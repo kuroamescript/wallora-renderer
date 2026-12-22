@@ -587,6 +587,7 @@ if(BUILD_TESTING)
         src/WallpaperEngine/Testing/Cases/PropertyParser.cpp
         src/WallpaperEngine/Testing/Cases/ScriptRuntimes.cpp
         src/WallpaperEngine/Testing/Cases/ScriptVectors.cpp
+        src/WallpaperEngine/Testing/Cases/ShaderUnit.cpp
         src/WallpaperEngine/Testing/Cases/SoundPlaylist.cpp
         src/WallpaperEngine/Testing/Cases/TextureAnimation.cpp
         src/WallpaperEngine/Testing/Cases/PulseAudioPlayingDetector.cpp)
